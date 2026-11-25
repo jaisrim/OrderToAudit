@@ -1,9 +1,10 @@
 from datetime import date
 
-from flask import Blueprint, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.decorators import roles_required
+from app.extensions import db
 from app.models import Customer, Product, SalesOrder
 from app.services.billing import generate_gst_invoice, record_dispatch
 from app.services.sales import (
@@ -135,16 +136,13 @@ def order_queue():
 @login_required
 @roles_required("admin", "owner", "accountant", "salesman")
 def order_detail(order_id: int):
-    order = SalesOrder.query.get_or_404(order_id)
+    order = db.get_or_404(SalesOrder, order_id)
     if current_user.has_role("salesman") and order.salesman_id != current_user.id:
-        from flask import abort
-
         abort(403)
 
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can verify, invoice, or dispatch orders.", "danger")
-            return redirect(url_for("sales.order_detail", order_id=order.id))
+            abort(403)
 
         action = request.form.get("action", "")
         try:

@@ -1,0 +1,18 @@
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_APP=run.py
+      - SECRET_KEY=${SECRET_KEY:-dev-change-in-production}
+      - DATABASE_URL=${DATABASE_URL:-sqlite:////app/instance/order_to_audit.db}
+      - FACTORY_NAME=${FACTORY_NAME:-Sri Kaveri Traditional Snacks Pvt. Ltd.}
+      - FACTORY_GSTIN=${FACTORY_GSTIN:-33AABCS1429B1Z5}
+      - FACTORY_STATE=${FACTORY_STATE:-Tamil Nadu}
+      - FACTORY_STATE_CODE=${FACTORY_STATE_CODE:-33}
+    volumes:
+      - app_data:/app/instance
+
+volumes:
+  app_data:

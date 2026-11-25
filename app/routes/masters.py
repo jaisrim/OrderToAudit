@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.decorators import roles_required
@@ -30,8 +30,7 @@ masters_bp = Blueprint("masters", __name__, url_prefix="/masters")
 def products():
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can add or update products.", "danger")
-            return redirect(url_for("masters.products"))
+            abort(403)
 
         action = request.form.get("action", "create")
         if action == "update_price":
@@ -96,8 +95,7 @@ def products():
 def customers():
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can add customers.", "danger")
-            return redirect(url_for("masters.customers"))
+            abort(403)
 
         code = request.form.get("code", "").strip().upper()
         name = request.form.get("name", "").strip()
@@ -145,8 +143,7 @@ def customers():
 def suppliers():
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can add suppliers.", "danger")
-            return redirect(url_for("masters.suppliers"))
+            abort(403)
 
         code = request.form.get("code", "").strip().upper()
         name = request.form.get("name", "").strip()
@@ -187,8 +184,7 @@ def suppliers():
 def materials():
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can add raw/packaging materials.", "danger")
-            return redirect(url_for("masters.materials"))
+            abort(403)
 
         code = request.form.get("code", "").strip().upper()
         name = request.form.get("name", "").strip()
@@ -230,8 +226,7 @@ def materials():
 def boms():
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can create BOMs.", "danger")
-            return redirect(url_for("masters.boms"))
+            abort(403)
 
         product_id = request.form.get("product_id", type=int)
         name = request.form.get("name", "").strip()
@@ -295,8 +290,7 @@ def bom_detail(bom_id: int):
     bom = db.get_or_404(BOM, bom_id)
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can edit BOMs.", "danger")
-            return redirect(url_for("masters.bom_detail", bom_id=bom_id))
+            abort(403)
 
         action = request.form.get("action", "update")
         if action == "clone_to_product":

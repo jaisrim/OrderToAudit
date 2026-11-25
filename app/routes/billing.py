@@ -1,10 +1,11 @@
 from datetime import date
 from urllib.parse import quote
 
-from flask import Blueprint, Response, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.decorators import roles_required
+from app.extensions import db
 from app.models import Invoice, Payment
 from app.services.billing import (
     cancel_invoice_with_credit_note,
@@ -34,7 +35,7 @@ def invoices():
 @login_required
 @roles_required("admin", "owner", "accountant", "salesman")
 def invoice_detail(invoice_id: int):
-    invoice = Invoice.query.get_or_404(invoice_id)
+    invoice = db.get_or_404(Invoice, invoice_id)
     if current_user.has_role("salesman") and invoice.sales_order.salesman_id != current_user.id:
         from flask import abort
 
@@ -42,8 +43,7 @@ def invoice_detail(invoice_id: int):
 
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can dispatch, record payments, or cancel invoices.", "danger")
-            return redirect(url_for("billing.invoice_detail", invoice_id=invoice.id))
+            abort(403)
 
         action = request.form.get("action", "")
         try:
@@ -108,7 +108,7 @@ def invoice_detail(invoice_id: int):
 @login_required
 @roles_required("admin", "owner", "accountant", "salesman")
 def invoice_pdf(invoice_id: int):
-    invoice = Invoice.query.get_or_404(invoice_id)
+    invoice = db.get_or_404(Invoice, invoice_id)
     if current_user.has_role("salesman") and invoice.sales_order.salesman_id != current_user.id:
         from flask import abort
 
@@ -129,8 +129,7 @@ def invoice_pdf(invoice_id: int):
 def payments():
     if request.method == "POST":
         if not current_user.has_role("admin"):
-            flash("Only Factory Admin can record customer payments.", "danger")
-            return redirect(url_for("billing.payments"))
+            abort(403)
         try:
             pay = record_payment(
                 invoice_id=request.form.get("invoice_id", type=int),

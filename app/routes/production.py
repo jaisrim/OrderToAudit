@@ -1,9 +1,10 @@
 from datetime import date
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.decorators import roles_required
+from app.extensions import db
 from app.models import Product, ProductionRun
 from app.services.production import (
     add_run_expense,
@@ -32,7 +33,7 @@ def new_run():
     products = Product.query.filter_by(is_active=True).order_by(Product.name).all()
     selected_product_id = request.args.get("product_id", type=int) or (products[0].id if products else None)
     selected_batches = request.args.get("batches", "1")
-    selected_product = Product.query.get(selected_product_id) if selected_product_id else None
+    selected_product = db.session.get(Product, selected_product_id) if selected_product_id else None
 
     bom_preview = []
     if selected_product and selected_product.active_bom:
@@ -55,7 +56,7 @@ def new_run():
         batch_no = request.form.get("batch_no", "").strip() or None
         notes = request.form.get("notes", "")
 
-        prod = Product.query.get(product_id)
+        prod = db.session.get(Product, product_id) if product_id else None
         issued_overrides = {}
         if prod and prod.active_bom:
             for item in prod.active_bom.items:
@@ -96,15 +97,14 @@ def new_run():
 @login_required
 @roles_required("production", "admin", "owner", "accountant")
 def detail(run_id: int):
-    run = ProductionRun.query.get_or_404(run_id)
+    run = db.get_or_404(ProductionRun, run_id)
     unit_choices = {mc.raw_material_id: compatible_units(mc.unit) for mc in run.consumptions}
 
     if request.method == "POST":
         action = request.form.get("action", "complete")
         if action == "add_expense":
             if not current_user.has_role("admin", "production", "owner"):
-                flash("You do not have permission to add overheads.", "danger")
-                return redirect(url_for("production.detail", run_id=run.id))
+                abort(403)
             try:
                 add_run_expense(
                     category=request.form.get("category", "labour"),
@@ -121,8 +121,7 @@ def detail(run_id: int):
 
         if action == "complete":
             if not current_user.has_role("production", "admin"):
-                flash("Only Production Supervisor or Factory Admin can complete runs.", "danger")
-                return redirect(url_for("production.detail", run_id=run.id))
+                abort(403)
 
             actual_good_qty = request.form.get("actual_good_qty", "0")
             notes = request.form.get("notes", run.notes)

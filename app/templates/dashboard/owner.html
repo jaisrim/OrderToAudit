@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Owner Dashboard{% endblock %}
+{% block page_heading %}Owner Executive Dashboard{% endblock %}
+{% block content %}
+<div id="chartsEndpoint" data-url="{{ url_for('dashboard.owner_charts_data') }}" hidden></div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="erp-card kpi-card kpi-green p-3">
+      <div class="kpi-label">Monthly Sales (Incl. GST)</div>
+      <div class="kpi-value">&#8377;{{ "%.2f"|format(total_sales) }}</div>
+      <div class="small text-muted">Active invoices this month</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="erp-card kpi-card kpi-red p-3">
+      <div class="kpi-label">Outstanding Receivables</div>
+      <div class="kpi-value">&#8377;{{ "%.2f"|format(total_outstanding) }}</div>
+      <div class="small text-muted">Pending customer dues</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="erp-card kpi-card kpi-amber p-3">
+      <div class="kpi-label">Orders Today / Pending</div>
+      <div class="kpi-value">{{ today_orders }} / {{ pending_orders }}</div>
+      <div class="small text-muted">Submitted orders awaiting verification</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="erp-card kpi-card p-3">
+      <div class="kpi-label">Produced Good Packets</div>
+      <div class="kpi-value">{{ "%.0f"|format(total_produced_packets) }}</div>
+      <div class="small text-muted">Across recent completed runs</div>
+    </div>
+  </div>
+</div>
+
+<!-- Alerts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-6">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6 mb-2 text-danger"><i class="bi bi-exclamation-triangle-fill me-1"></i> Variance Alerts (&gt; {{ variance_tolerance_pct }}% tolerance)</h2>
+      {% if variance_alerts %}
+        <div class="list-group list-group-flush">
+          {% for a in variance_alerts %}
+          <div class="list-group-item px-0 py-2">
+            <div class="d-flex justify-content-between">
+              <strong>{{ a.run_no }} — {{ a.product }}</strong>
+              <span class="badge text-bg-danger">{{ a.type }}</span>
+            </div>
+            <div class="small text-muted">{{ a.detail }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-muted small mb-0">No production yield or material variances exceeding {{ variance_tolerance_pct }}%.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6 mb-2 text-warning"><i class="bi bi-box-seam-fill me-1"></i> Material &amp; Finished Stock Alerts</h2>
+      {% if low_stock.raw_materials or low_stock.finished_goods %}
+        <ul class="list-group list-group-flush small">
+          {% for r in low_stock.raw_materials %}
+          <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+            <span>{{ r.name }} ({{ r.code }})</span>
+            <span class="text-danger fw-semibold">{{ r.current_qty }} {{ r.unit }} (Reorder &le; {{ r.reorder_level }})</span>
+          </li>
+          {% endfor %}
+          {% for f in low_stock.finished_goods %}
+          <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+            <span>{{ f.name }} ({{ f.sku }})</span>
+            <span class="text-danger fw-semibold">{{ f.current_qty }} {{ f.unit }} (Reorder &le; {{ f.reorder_level }})</span>
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted small mb-0">All raw materials, packaging, and finished goods are above reorder thresholds.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6 mb-3">Production Yield: Expected vs Actual</h2>
+      <canvas id="yieldChart" height="210"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6 mb-3">Raw &amp; Packaging Stock Levels</h2>
+      <canvas id="stockChart" height="210"></canvas>
+    </div>
+  </div>
+  <div class="col-lg-3">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6 mb-3">Receivables Collection</h2>
+      <canvas id="receivablesChart" height="210"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- Costing + Recent Orders -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-2">Recent Sales Orders</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Recent sales orders">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Customer</th>
+              <th class="num-col">Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in recent_orders %}
+            <tr>
+              <td><a href="{{ url_for('sales.order_detail', order_id=o.id) }}">{{ o.order_no }}</a></td>
+              <td>{{ o.customer.name }}</td>
+              <td class="num-col">&#8377;{{ "%.2f"|format(o.total_amount) }}</td>
+              <td><span class="status-pill status-{{ o.status }}">{{ o.status }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3">No sales orders yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-2">Production Cost Per Packet Snapshot</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Cost per packet">
+        <table class="table table-sm table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Run #</th>
+              <th>Product</th>
+              <th class="num-col">Good Pkts</th>
+              <th class="num-col">Cost/Pkt</th>
+              <th class="num-col">Sell Price</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in completed_runs %}
+            <tr>
+              <td><a href="{{ url_for('production.detail', run_id=r.id) }}">{{ r.run_no }}</a></td>
+              <td>{{ r.product.name }}</td>
+              <td class="num-col">{{ "%.0f"|format(r.actual_good_qty) }}</td>
+              <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(r.cost_per_packet) }}</td>
+              <td class="num-col">&#8377;{{ "%.2f"|format(r.product.selling_price) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted text-center py-3">No completed production runs yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

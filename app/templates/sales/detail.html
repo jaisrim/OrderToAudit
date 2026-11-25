@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% block title %}{{ order.order_no }}{% endblock %}
+{% block page_heading %}Order Verification — {{ order.order_no }}{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-4">
+    <div class="erp-card p-3 h-100">
+      <div class="kpi-label">Customer &amp; Place of Supply</div>
+      <div class="fw-bold mt-1">{{ order.customer.name }} ({{ order.customer.customer_type.title() }})</div>
+      <div class="small text-muted">{{ order.customer.address }}, {{ order.customer.city }}<br>{{ order.customer.state }} ({{ order.customer.state_code }}) &bull; GSTIN: {{ order.customer.gstin or 'Unregistered' }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="erp-card p-3 h-100">
+      <div class="kpi-label">Order Status &amp; GST Regime</div>
+      <div class="mt-1"><span class="status-pill status-{{ order.status }}">{{ order.status }}</span></div>
+      <div class="small text-muted mt-2">
+        Tax Type: <strong>{{ summary.tax_type }}</strong><br>
+        Salesman: {{ order.salesman.full_name }} ({{ order.order_date }})
+      </div>
+      {% if order.rejection_reason %}
+      <div class="small text-danger mt-1">Rejected: {{ order.rejection_reason }}</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="erp-card p-3 h-100">
+      <div class="kpi-label">Finished Goods Stock Coverage</div>
+      {% if order.status == 'dispatched' %}
+        <div class="text-success fw-semibold mt-2"><i class="bi bi-check-circle me-1"></i> Dispatched</div>
+      {% elif summary.all_sufficient %}
+        <div class="text-success fw-semibold mt-2"><i class="bi bi-check-circle-fill me-1"></i> Stock Covers Order</div>
+      {% else %}
+        <div class="text-danger fw-bold mt-2"><i class="bi bi-exclamation-octagon-fill me-1"></i> Insufficient Finished Stock!</div>
+        <div class="small text-muted">Approval &amp; dispatch are blocked to prevent negative inventory.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Line Items + Stock Verification -->
+<div class="erp-card p-3 mb-3">
+  <h2 class="h6 mb-3">Order Items, Stock Check &amp; GST Preview</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="table-wrapper mb-3" tabindex="0" role="region" aria-label="Order items">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th class="num-col">Ordered Qty</th>
+            <th class="num-col">Available FG Stock</th>
+            <th class="num-col">Shortage</th>
+            <th class="num-col">Rate (&#8377;)</th>
+            <th class="num-col">Taxable (&#8377;)</th>
+            <th class="num-col">GST %</th>
+            <th class="num-col">Line Total (&#8377;)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for line in summary.lines %}
+          {% set item = line.item %}
+          <tr>
+            <td><strong>{{ line.product.name }}</strong> <span class="small text-muted">({{ line.product.hsn_code }})</span></td>
+            <td class="num-col">
+              {% if order.status == 'submitted' and current_user.has_role('admin') %}
+              <input name="qty_{{ item.id }}" type="number" step="1" min="1" class="form-control form-control-sm text-end ms-auto" style="width: 95px;" value="{{ "%.0f"|format(item.quantity) }}">
+              {% else %}
+              {{ "%.0f"|format(item.quantity) }}
+              {% endif %}
+            </td>
+            <td class="num-col fw-semibold">{{ "%.0f"|format(line.available_qty) }}</td>
+            <td class="num-col {% if not line.is_sufficient %}text-danger fw-bold{% endif %}">
+              {% if not line.is_sufficient %}Short by {{ "%.0f"|format(line.shortage_qty) }} pkts{% else %}0{% endif %}
+            </td>
+            <td class="num-col">
+              {% if order.status == 'submitted' and current_user.has_role('admin') %}
+              <input name="price_{{ item.id }}" type="number" step="0.01" min="0" class="form-control form-control-sm text-end ms-auto" style="width: 95px;" value="{{ item.unit_price }}">
+              {% else %}
+              &#8377;{{ "%.2f"|format(item.unit_price) }}
+              {% endif %}
+            </td>
+            <td class="num-col">&#8377;{{ "%.2f"|format(item.line_taxable) }}</td>
+            <td class="num-col">{{ item.gst_rate }}%</td>
+            <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(item.line_total) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="row g-3 align-items-start">
+      <div class="col-md-5">
+        <div class="bg-light border rounded p-3 small">
+          <div class="d-flex justify-content-between"><span>Taxable Value:</span><strong>&#8377;{{ "%.2f"|format(summary.taxable_value) }}</strong></div>
+          {% if summary.is_inter_state %}
+          <div class="d-flex justify-content-between"><span>IGST:</span><strong>&#8377;{{ "%.2f"|format(summary.igst_amount) }}</strong></div>
+          {% else %}
+          <div class="d-flex justify-content-between"><span>CGST:</span><strong>&#8377;{{ "%.2f"|format(summary.cgst_amount) }}</strong></div>
+          <div class="d-flex justify-content-between"><span>SGST:</span><strong>&#8377;{{ "%.2f"|format(summary.sgst_amount) }}</strong></div>
+          {% endif %}
+          <div class="d-flex justify-content-between fs-6 fw-bold border-top pt-2 mt-2">
+            <span>Invoice Total ({{ summary.tax_type }}):</span><span>&#8377;{{ "%.2f"|format(summary.grand_total) }}</span>
+          </div>
+        </div>
+      </div>
+
+      {% if current_user.has_role('admin') %}
+      <div class="col-md-7">
+        {% if order.status == 'submitted' %}
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button type="submit" name="action" value="approve" class="btn btn-success" {% if not summary.all_sufficient %}title="Cannot approve while stock is insufficient"{% endif %}>
+            <i class="bi bi-check-lg me-1"></i> Verify &amp; Approve Order
+          </button>
+          {% if not summary.all_sufficient %}
+          <a href="{{ url_for('production.planner') }}" class="btn btn-warning">
+            <i class="bi bi-gear me-1"></i> Plan Production for Shortage
+          </a>
+          {% endif %}
+        </div>
+        <div class="input-group">
+          <input name="rejection_reason" class="form-control" placeholder="Reason if rejecting order...">
+          <button type="submit" name="action" value="reject" class="btn btn-outline-danger">Reject Order</button>
+        </div>
+        {% elif order.status == 'approved' %}
+        <button type="submit" name="action" value="invoice" class="btn btn-primary btn-lg">
+          <i class="bi bi-receipt me-1"></i> Generate GST Tax Invoice ({{ summary.tax_type }})
+        </button>
+        {% elif order.invoice %}
+        <a href="{{ url_for('billing.invoice_detail', invoice_id=order.invoice.id) }}" class="btn btn-primary">
+          Open GST Invoice {{ order.invoice.invoice_no }}
+        </a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}

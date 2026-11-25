@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% set lang = session.get('lang', 'en') %}
+{% block title %}Mobile Field Order{% endblock %}
+{% block page_heading %}{{ 'விற்பனை ஆர்டர் / Mobile Field Order Entry' if lang == 'ta' else 'Mobile Field Order Entry' }}{% endblock %}
+{% block content %}
+<div class="mx-auto mobile-order-card" style="max-width: 680px;">
+  <!-- Connectivity & Offline Queue Status -->
+  <div class="erp-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <span id="netBadge" class="badge text-bg-success"><i class="bi bi-wifi me-1"></i> Online</span>
+      <span id="offlineCountBadge" class="badge text-bg-warning d-none ms-1">0 queued offline</span>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+      <div class="form-check form-switch m-0">
+        <input class="form-check-input" type="checkbox" id="simulateOfflineToggle">
+        <label class="form-check-label small" for="simulateOfflineToggle">Weak/Offline Test</label>
+      </div>
+      <button type="button" id="syncOfflineBtn" class="btn btn-sm btn-outline-primary d-none">Sync Now</button>
+    </div>
+  </div>
+
+  <div class="erp-card p-3 p-md-4">
+    <form id="mobileOrderForm" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" id="clientOfflineId" name="client_offline_id" value="">
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="cust_select">1. Select Customer (Retailer / Distributor)</label>
+        <select id="cust_select" name="customer_id" class="form-select" required>
+          <option value="">-- Choose Customer --</option>
+          {% for c in customers %}
+          <option value="{{ c.id }}" data-state="{{ c.state }}">{{ c.name }} — {{ c.city }}, {{ c.state }} ({{ c.customer_type.title() }})</option>
+          {% endfor %}
+        </select>
+        <div id="taxRegimeHint" class="small text-muted mt-1"></div>
+      </div>
+
+      <div class="mb-2 d-flex justify-content-between align-items-center">
+        <label class="form-label fw-semibold m-0">2. Add Products &amp; Quantities</label>
+        <button type="button" id="addOrderLine" class="btn btn-sm btn-outline-primary">+ Add Product</button>
+      </div>
+
+      <div id="orderLines" class="d-grid gap-2 mb-3">
+        <div class="border rounded p-2 bg-light order-line">
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-sm-7">
+              <select name="product_id[]" class="form-select prod-select" required>
+                {% for p in products %}
+                <option value="{{ p.id }}" data-price="{{ p.selling_price }}" data-gst="{{ p.gst_rate }}" data-stock="{{ stock_map[p.id] }}">
+                  {{ p.name }} — &#8377;{{ "%.2f"|format(p.selling_price) }} (Stock: {{ "%.0f"|format(stock_map[p.id]) }})
+                </option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-8 col-sm-3">
+              <input name="quantity[]" type="number" step="1" min="1" class="form-control qty-input" placeholder="Qty" value="10" required>
+            </div>
+            <div class="col-4 col-sm-2 text-end">
+              <button type="button" class="btn btn-outline-danger w-100 remove-line" aria-label="Remove line">&times;</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label small fw-semibold" for="order_notes">Delivery / Scheme Notes</label>
+        <input id="order_notes" name="notes" class="form-control" placeholder="Optional note for Factory Admin">
+      </div>
+
+      <div class="bg-light border rounded p-3 mb-3">
+        <div class="d-flex justify-content-between small"><span>Estimated Taxable:</span><strong id="estTaxable">&#8377;0.00</strong></div>
+        <div class="d-flex justify-content-between small"><span>Estimated GST:</span><strong id="estGst">&#8377;0.00</strong></div>
+        <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2 mt-1"><span>Order Total:</span><span id="estTotal">&#8377;0.00</span></div>
+      </div>
+
+      <button type="submit" class="btn btn-primary w-100 fw-semibold">
+        <i class="bi bi-send-check me-1"></i> Submit Order Directly to Factory
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const QUEUE_KEY = 'ota_offline_orders_v1';
+  const factoryState = {{ factory_state|tojson }};
+  const syncUrl = {{ url_for('sales.sync_offline_orders')|tojson }};
+  const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+  const form = document.getElementById('mobileOrderForm');
+  const linesWrap = document.getElementById('orderLines');
+  const custSelect = document.getElementById('cust_select');
+  const taxHint = document.getElementById('taxRegimeHint');
+  const simToggle = document.getElementById('simulateOfflineToggle');
+  const netBadge = document.getElementById('netBadge');
+  const qBadge = document.getElementById('offlineCountBadge');
+  const syncBtn = document.getElementById('syncOfflineBtn');
+
+  const isOffline = () => !navigator.onLine || simToggle.checked;
+
+  function loadQueue() {
+    try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; }
+  }
+  function saveQueue(q) {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
+    renderConnectivity();
+  }
+
+  function renderConnectivity() {
+    const offline = isOffline();
+    netBadge.className = 'badge ' + (offline ? 'text-bg-danger' : 'text-bg-success');
+    netBadge.innerHTML = offline ? '<i class="bi bi-wifi-off me-1"></i> Offline Mode' : '<i class="bi bi-wifi me-1"></i> Online';
+    const q = loadQueue();
+    if (q.length > 0) {
+      qBadge.classList.remove('d-none');
+      qBadge.textContent = `${q.length} order(s) saved offline`;
+      syncBtn.classList.toggle('d-none', offline);
+    } else {
+      qBadge.classList.add('d-none');
+      syncBtn.classList.add('d-none');
+    }
+  }
+
+  function recalcTotals() {
+    let taxable = 0, gst = 0;
+    document.querySelectorAll('.order-line').forEach(row => {
+      const opt = row.querySelector('.prod-select')?.selectedOptions[0];
+      const qty = parseFloat(row.querySelector('.qty-input')?.value || '0') || 0;
+      const price = parseFloat(opt?.dataset.price || '0') || 0;
+      const gstRate = parseFloat(opt?.dataset.gst || '0') || 0;
+      const lineTax = qty * price;
+      taxable += lineTax;
+      gst += lineTax * gstRate / 100;
+    });
+    document.getElementById('estTaxable').textContent = `₹${taxable.toFixed(2)}`;
+    document.getElementById('estGst').textContent = `₹${gst.toFixed(2)}`;
+    document.getElementById('estTotal').textContent = `₹${(taxable + gst).toFixed(2)}`;
+
+    const cOpt = custSelect.selectedOptions[0];
+    if (cOpt && cOpt.dataset.state) {
+      const inter = cOpt.dataset.state.toLowerCase() !== factoryState.toLowerCase();
+      taxHint.textContent = inter
+        ? `Place of Supply: ${cOpt.dataset.state} (Inter-State IGST applies)`
+        : `Place of Supply: ${cOpt.dataset.state} (Intra-State CGST + SGST applies)`;
+    } else {
+      taxHint.textContent = '';
+    }
+  }
+
+  document.getElementById('addOrderLine').addEventListener('click', () => {
+    const first = linesWrap.querySelector('.order-line');
+    const clone = first.cloneNode(true);
+    clone.querySelector('.qty-input').value = '10';
+    linesWrap.appendChild(clone);
+    recalcTotals();
+  });
+
+  linesWrap.addEventListener('click', (e) => {
+    if (e.target.classList.contains('remove-line') && linesWrap.querySelectorAll('.order-line').length > 1) {
+      e.target.closest('.order-line').remove();
+      recalcTotals();
+    }
+  });
+
+  linesWrap.addEventListener('change', recalcTotals);
+  linesWrap.addEventListener('input', recalcTotals);
+  custSelect.addEventListener('change', recalcTotals);
+
+  form.addEventListener('submit', (e) => {
+    if (!isOffline()) {
+      document.getElementById('clientOfflineId').value = `web-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      return;
+    }
+    e.preventDefault();
+    const items = [];
+    document.querySelectorAll('.order-line').forEach(row => {
+      const pid = row.querySelector('.prod-select').value;
+      const qty = row.querySelector('.qty-input').value;
+      if (pid && parseFloat(qty) > 0) items.push({ product_id: parseInt(pid, 10), quantity: qty });
+    });
+    const q = loadQueue();
+    q.push({
+      client_offline_id: `off-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      customer_id: parseInt(custSelect.value, 10),
+      order_date: new Date().toISOString().slice(0, 10),
+      notes: document.getElementById('order_notes').value,
+      items
+    });
+    saveQueue(q);
+    alert('No network: Order saved safely offline! It will sync automatically when connectivity returns.');
+    form.reset();
+    recalcTotals();
+  });
+
+  async function syncQueue() {
+    const q = loadQueue();
+    if (!q.length || isOffline()) return;
+    try {
+      const res = await fetch(syncUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
+        body: JSON.stringify({ orders: q })
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.synced?.length) {
+        const syncedIds = new Set(data.synced.map(s => s.client_offline_id));
+        saveQueue(q.filter(item => !syncedIds.has(item.client_offline_id)));
+        alert(`Synced ${data.synced.length} offline order(s) to Factory Admin!`);
+      }
+    } catch (err) {
+      console.warn('Offline sync failed:', err);
+    }
+  }
+
+  window.addEventListener('online', () => { renderConnectivity(); syncQueue(); });
+  window.addEventListener('offline', renderConnectivity);
+  simToggle.addEventListener('change', () => { renderConnectivity(); if (!isOffline()) syncQueue(); });
+  syncBtn.addEventListener('click', syncQueue);
+
+  recalcTotals();
+  renderConnectivity();
+})();
+</script>
+{% endblock %}

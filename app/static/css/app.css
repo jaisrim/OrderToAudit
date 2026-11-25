@@ -1,0 +1,288 @@
+:root {
+  --erp-navy: #142842;
+  --erp-navy-light: #1e3a5f;
+  --erp-amber: #d97706;
+  --erp-bg: #f5f7fb;
+  --erp-surface: #ffffff;
+  --erp-border: #dce3ec;
+  --erp-text: #1e293b;
+  --erp-muted: #64748b;
+  --target-size: 24px;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+html {
+  scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body {
+  background-color: var(--erp-bg);
+  color: var(--erp-text);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  overflow-wrap: break-word;
+  margin: 0;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+:where(a, code) {
+  overflow-wrap: anywhere;
+}
+
+/* Touch-friendly target sizing without breaking compact checkboxes */
+:where(button, select, textarea, input:not([type="checkbox"], [type="radio"]), [role="button"], nav a) {
+  min-block-size: var(--target-size);
+}
+
+/* Shell Layout */
+.erp-shell {
+  display: flex;
+  min-height: 100dvh;
+}
+
+.erp-sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  background: var(--erp-navy);
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 0.75rem;
+}
+
+.erp-brand {
+  padding: 0.5rem 0.75rem 1rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 0.75rem;
+}
+
+.erp-brand-title {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.erp-brand-badge {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--erp-amber);
+}
+
+.erp-nav-section {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  padding: 0.65rem 0.75rem 0.25rem;
+}
+
+.erp-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-size: 0.9rem;
+  margin-bottom: 0.15rem;
+  border-left: 3px solid transparent;
+}
+
+.erp-nav-link:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.erp-nav-link[aria-current="page"] {
+  background: rgba(217, 119, 6, 0.18);
+  color: #ffffff;
+  border-left-color: var(--erp-amber);
+  font-weight: 600;
+}
+
+.erp-main {
+  flex: 1;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.erp-topbar {
+  background: var(--erp-surface);
+  border-bottom: 1px solid var(--erp-border);
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.erp-content {
+  padding: 1.25rem;
+  flex: 1;
+}
+
+@media (max-width: 991.98px) {
+  .erp-sidebar {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 1045;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+  .erp-sidebar.is-open {
+    transform: translateX(0);
+  }
+}
+
+/* Cards & KPI Tiles */
+.erp-card {
+  background: var(--erp-surface);
+  border: 1px solid var(--erp-border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.kpi-card {
+  border-left: 4px solid var(--erp-navy-light);
+}
+
+.kpi-card.kpi-amber {
+  border-left-color: var(--erp-amber);
+}
+
+.kpi-card.kpi-green {
+  border-left-color: #15803d;
+}
+
+.kpi-card.kpi-red {
+  border-left-color: #b91c1c;
+}
+
+.kpi-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--erp-muted);
+}
+
+.kpi-value {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--erp-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Responsive Sticky Tables */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 75dvh);
+  container-type: inline-size;
+}
+
+.table-wrapper table {
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-bottom: 0;
+}
+
+.table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: #f1f5f9;
+}
+
+.table-wrapper thead th {
+  background-color: #f1f5f9;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #475569;
+  border-bottom: 2px solid var(--erp-border);
+  white-space: nowrap;
+}
+
+.num-col {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Post-interaction Form Validation (:user-invalid + fallback) */
+.error-msg {
+  display: none;
+  color: #b91c1c;
+  font-size: 0.84rem;
+  margin-top: 0.25rem;
+}
+
+:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) {
+  border-color: #b91c1c;
+  background-color: #fef2f2;
+}
+
+:is(input, select, textarea):is(:user-invalid, .user-invalid-fallback) + .error-msg {
+  display: block;
+}
+
+:is(input, select, textarea):is(:user-valid, .user-valid-fallback) {
+  border-color: #15803d;
+}
+
+/* Mobile Salesman Enhancements */
+.mobile-order-card .form-control,
+.mobile-order-card .form-select,
+.mobile-order-card .btn {
+  min-block-size: 46px;
+  font-size: 1rem;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.status-submitted { background: #e0f2fe; color: #0369a1; }
+.status-approved { background: #dcfce7; color: #166534; }
+.status-invoiced { background: #fef3c7; color: #92400e; }
+.status-dispatched { background: #d1fae5; color: #065f46; }
+.status-rejected, .status-cancelled { background: #fee2e2; color: #991b1b; }
+.status-unpaid { background: #fee2e2; color: #991b1b; }
+.status-partial { background: #fef3c7; color: #92400e; }
+.status-paid { background: #dcfce7; color: #166534; }
+.status-in_progress { background: #e0f2fe; color: #075985; }
+.status-completed { background: #dcfce7; color: #166534; }
+
+.visually-hidden-live {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}

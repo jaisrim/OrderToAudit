@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Products &amp; Pricing{% endblock %}
+{% block page_heading %}Finished Products, Pack Sizes &amp; GST Rates{% endblock %}
+{% block content %}
+<div class="row g-4">
+  {% if current_user.has_role('admin') %}
+  <div class="col-lg-4">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Add Finished Product</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="p_sku">SKU</label>
+          <input id="p_sku" name="sku" class="form-control" placeholder="e.g. MRK-500G" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="p_name">Product Name</label>
+          <input id="p_name" name="name" class="form-control" placeholder="e.g. Murukku 500g" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="p_cat">Category</label>
+            <select id="p_cat" name="category" class="form-select">
+              <option>Murukku</option>
+              <option>Mixture</option>
+              <option>Chips</option>
+              <option>Sweets</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="p_hsn">HSN Code</label>
+            <input id="p_hsn" name="hsn_code" class="form-control" value="21069099" required>
+          </div>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="p_wt">Pack Weight (g)</label>
+            <input id="p_wt" name="pack_weight_grams" type="number" step="0.01" class="form-control" value="200" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="p_ppc">Pkts / Carton</label>
+            <input id="p_ppc" name="packets_per_carton" type="number" class="form-control" value="20" required>
+          </div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-4">
+            <label class="form-label small fw-semibold" for="p_price">Price (&#8377;)</label>
+            <input id="p_price" name="selling_price" type="number" step="0.01" min="0.01" class="form-control" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold" for="p_gst">GST %</label>
+            <input id="p_gst" name="gst_rate" type="number" step="0.01" class="form-control" value="5.00" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold" for="p_reo">Reorder</label>
+            <input id="p_reo" name="reorder_level" type="number" class="form-control" value="50" required>
+          </div>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Save Product</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{% if current_user.has_role('admin') %}col-lg-8{% else %}col-12{% endif %}">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Product Catalog</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Product catalog">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Name</th>
+              <th>Category</th>
+              <th>HSN</th>
+              <th class="num-col">Pack (g)</th>
+              <th class="num-col">Price (&#8377;)</th>
+              <th class="num-col">GST %</th>
+              <th class="num-col">FG Stock</th>
+              {% if current_user.has_role('admin') %}<th>Quick Price Edit</th>{% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for p in products %}
+            <tr>
+              <td><code>{{ p.sku }}</code></td>
+              <td><strong>{{ p.name }}</strong></td>
+              <td>{{ p.category }}</td>
+              <td>{{ p.hsn_code }}</td>
+              <td class="num-col">{{ "%.0f"|format(p.pack_weight_grams) }}g</td>
+              <td class="num-col">&#8377;{{ "%.2f"|format(p.selling_price) }}</td>
+              <td class="num-col">{{ "%.2f"|format(p.gst_rate) }}%</td>
+              <td class="num-col fw-semibold">{{ "%.0f"|format(stock_map[p.id]) }} {{ p.unit }}</td>
+              {% if current_user.has_role('admin') %}
+              <td>
+                <form method="post" class="d-flex gap-1 align-items-center">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="update_price">
+                  <input type="hidden" name="product_id" value="{{ p.id }}">
+                  <input name="selling_price" type="number" step="0.01" value="{{ p.selling_price }}" class="form-control form-control-sm" style="width: 85px;" aria-label="Selling price">
+                  <input name="gst_rate" type="number" step="0.01" value="{{ p.gst_rate }}" class="form-control form-control-sm" style="width: 68px;" aria-label="GST rate">
+                  <button class="btn btn-sm btn-outline-primary" type="submit">Save</button>
+                </form>
+              </td>
+              {% endif %}
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

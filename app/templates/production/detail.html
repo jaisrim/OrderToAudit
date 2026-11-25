@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% set lang = session.get('lang', 'en') %}
+{% block title %}{{ run.run_no }}{% endblock %}
+{% block page_heading %}{{ 'உற்பத்தி விவரம் / ' if lang == 'ta' else '' }}Production Run {{ run.run_no }} — {{ run.product.name }}{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-md-3">
+    <div class="erp-card p-3">
+      <div class="kpi-label">Status &amp; Batch</div>
+      <div class="mt-1"><span class="status-pill status-{{ run.status }}">{{ run.status.replace('_', ' ') }}</span></div>
+      <div class="small text-muted mt-1">Lot: <code>{{ run.batch_no }}</code><br>Best Before: {{ run.expiry_date }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="erp-card p-3">
+      <div class="kpi-label">Yield (Expected vs Good)</div>
+      <div class="kpi-value">{{ "%.0f"|format(run.actual_good_qty) if run.status == 'completed' else '-' }} / {{ "%.0f"|format(run.expected_output_qty) }}</div>
+      {% if run.status == 'completed' %}
+      <div class="small {% if run.is_yield_flagged %}text-danger fw-bold{% else %}text-muted{% endif %}">
+        Variance: {{ run.yield_variance_qty }} pkts ({{ run.yield_variance_pct }}%)
+        {% if run.is_yield_flagged %}<span class="badge text-bg-danger">FLAGGED</span>{% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="erp-card p-3">
+      <div class="kpi-label">Cost Breakdown</div>
+      <div class="small">Materials: <strong>&#8377;{{ "%.2f"|format(run.material_cost) }}</strong></div>
+      <div class="small">Overheads: <strong>&#8377;{{ "%.2f"|format(run.overhead_cost) }}</strong></div>
+      <div class="fw-bold mt-1">Total: &#8377;{{ "%.2f"|format(run.total_cost) }}</div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="erp-card kpi-card kpi-amber p-3">
+      <div class="kpi-label">Cost Per Packet</div>
+      <div class="kpi-value">{% if run.status == 'completed' and run.actual_good_qty > 0 %}&#8377;{{ "%.2f"|format(run.cost_per_packet) }}{% else %}-{% endif %}</div>
+      {% if run.status == 'completed' and run.actual_good_qty > 0 %}
+      <div class="small text-success">Sell: &#8377;{{ "%.2f"|format(run.product.selling_price) }} | Margin: &#8377;{{ "%.2f"|format(run.product.selling_price - run.cost_per_packet) }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Material Consumption & Completion Form -->
+<div class="erp-card p-3 mb-3">
+  <h2 class="h6 mb-3">BOM Planned vs Actual Material Consumption &amp; Wastage</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="complete">
+
+    <div class="table-wrapper mb-3" tabindex="0" role="region" aria-label="Material consumption">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>Material</th>
+            <th class="num-col">Planned (BOM)</th>
+            <th class="num-col">Good / Used Qty</th>
+            <th class="num-col">Damaged / Wastage</th>
+            <th>Unit</th>
+            <th class="num-col">Total Consumed</th>
+            <th class="num-col">Variance</th>
+            <th class="num-col">Cost (&#8377;)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for mc in run.consumptions %}
+          <tr>
+            <td><strong>{{ mc.raw_material.name }}</strong> <span class="badge text-bg-light border">{{ mc.raw_material.material_type }}</span></td>
+            <td class="num-col">{{ mc.planned_qty }} {{ mc.unit }}</td>
+            <td class="num-col">
+              {% if run.status == 'in_progress' and current_user.has_role('production', 'admin') %}
+              <input name="actual_qty_{{ mc.raw_material_id }}" type="number" step="0.001" min="0" class="form-control form-control-sm text-end ms-auto" style="width: 105px;" value="{{ mc.actual_qty }}">
+              {% else %}
+              {{ mc.actual_qty }}
+              {% endif %}
+            </td>
+            <td class="num-col">
+              {% if run.status == 'in_progress' and current_user.has_role('production', 'admin') %}
+              <input name="wastage_qty_{{ mc.raw_material_id }}" type="number" step="0.001" min="0" class="form-control form-control-sm text-end ms-auto" style="width: 105px;" value="{{ mc.wastage_qty }}">
+              {% else %}
+              {{ mc.wastage_qty }}
+              {% endif %}
+            </td>
+            <td>
+              {% if run.status == 'in_progress' and current_user.has_role('production', 'admin') %}
+              <select name="unit_{{ mc.raw_material_id }}" class="form-select form-select-sm" style="width: 85px;">
+                {% for u in unit_choices[mc.raw_material_id] %}
+                <option value="{{ u }}" {% if u == mc.unit %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+              </select>
+              {% else %}
+              {{ mc.unit }}
+              {% endif %}
+            </td>
+            <td class="num-col fw-semibold">{{ mc.total_consumed_qty }} {{ mc.unit }}</td>
+            <td class="num-col {% if mc.is_variance_flagged %}text-danger fw-bold{% endif %}">
+              {{ mc.variance_qty }} ({{ mc.variance_pct }}%)
+              {% if mc.is_variance_flagged %}<span class="badge text-bg-danger">FLAG</span>{% endif %}
+            </td>
+            <td class="num-col">&#8377;{{ "%.2f"|format(mc.total_cost) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if run.status == 'in_progress' and current_user.has_role('production', 'admin') %}
+    <div class="row g-3 align-items-end bg-light p-3 rounded border">
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="actual_good_qty">{{ 'நல்ல பாக்கெட்டுகள் / Actual Good Output (packets)' if lang == 'ta' else 'Actual Good Output (packets)' }}</label>
+        <input id="actual_good_qty" name="actual_good_qty" type="number" step="1" min="0" class="form-control form-control-lg" value="{{ "%.0f"|format(run.expected_output_qty) }}" required>
+      </div>
+      <div class="col-md-5">
+        <label class="form-label fw-semibold" for="comp_notes">Completion Remarks</label>
+        <input id="comp_notes" name="notes" class="form-control" value="{{ run.notes }}">
+      </div>
+      <div class="col-md-3">
+        <button type="submit" class="btn btn-success btn-lg w-100">Complete Run &amp; Post Stock</button>
+      </div>
+    </div>
+    {% endif %}
+  </form>
+</div>
+
+<!-- Overheads Section (Labour, Gas/Power) -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Direct Run Overheads (Labour, Gas / Power)</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Run overheads">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Category</th>
+              <th>Description</th>
+              <th class="num-col">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for e in run.expenses %}
+            <tr>
+              <td>{{ e.expense_date }}</td>
+              <td><span class="badge text-bg-secondary">{{ e.category }}</span></td>
+              <td>{{ e.description }}</td>
+              <td class="num-col">&#8377;{{ "%.2f"|format(e.amount) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-2">No overhead expenses added to this run yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  {% if current_user.has_role('admin', 'production', 'owner') %}
+  <div class="col-lg-6">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Add Overhead Cost to This Run</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="add_expense">
+        <div class="row g-2 mb-2">
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold" for="exp_cat">Category</label>
+            <select id="exp_cat" name="category" class="form-select">
+              <option value="labour">Labour</option>
+              <option value="gas_power">Gas / Power</option>
+              <option value="maintenance">Maintenance</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold" for="exp_amt">Amount (&#8377;)</label>
+            <input id="exp_amt" name="amount" type="number" step="0.01" min="0.01" class="form-control" required>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold" for="exp_dt">Date</label>
+            <input id="exp_dt" name="expense_date" type="date" class="form-control" value="{{ run.run_date.isoformat() }}">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="exp_desc">Description</label>
+          <input id="exp_desc" name="description" class="form-control" placeholder="e.g. Shift labour / LPG & electricity" required>
+        </div>
+        <button type="submit" class="btn btn-outline-primary">Add Overhead &amp; Recalculate Cost/Packet</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

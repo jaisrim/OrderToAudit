@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Users &amp; Roles{% endblock %}
+{% block page_heading %}Users &amp; Role-Based Access Control{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Create New User</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="create">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="u_name">Username</label>
+          <input id="u_name" name="username" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="u_full">Full Name</label>
+          <input id="u_full" name="full_name" class="form-control" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="u_email">Email</label>
+          <input id="u_email" name="email" type="email" class="form-control">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="u_role">Role</label>
+          <select id="u_role" name="role_id" class="form-select" required>
+            {% for r in roles %}
+            <option value="{{ r.id }}">{{ r.display_name }} ({{ r.name }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="u_pwd">Password (min 6 chars)</label>
+          <input id="u_pwd" name="password" type="password" minlength="6" class="form-control" required>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Create User</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">System Accounts</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Users list">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Username</th>
+              <th>Full Name</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td><code>{{ u.username }}</code></td>
+              <td>{{ u.full_name }}</td>
+              <td><span class="badge text-bg-secondary">{{ u.role.display_name }}</span></td>
+              <td>
+                {% if u.is_active %}
+                  <span class="badge text-bg-success">Active</span>
+                {% else %}
+                  <span class="badge text-bg-danger">Disabled</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if u.id != current_user.id %}
+                <form method="post" class="d-inline">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="toggle">
+                  <input type="hidden" name="user_id" value="{{ u.id }}">
+                  <button class="btn btn-sm btn-outline-secondary" type="submit">
+                    {{ 'Disable' if u.is_active else 'Enable' }}
+                  </button>
+                </form>
+                {% else %}
+                <span class="text-muted small">Current</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

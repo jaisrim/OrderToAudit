@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Stock Summary{% endblock %}
+{% block page_heading %}Always-Current Inventory Summary{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    {% if all_reconciled %}
+      <span class="badge text-bg-success"><i class="bi bi-check-circle me-1"></i> Ledger Reconciled (100% match with Stock Movements)</span>
+    {% else %}
+      <span class="badge text-bg-danger">Reconciliation Mismatch Detected</span>
+    {% endif %}
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('inventory.ledger') }}" class="btn btn-outline-primary btn-sm">View Full Stock Ledger</a>
+    {% if current_user.has_role('admin') %}
+    <a href="{{ url_for('inventory.adjust') }}" class="btn btn-outline-secondary btn-sm">Record Stock Adjustment</a>
+    {% endif %}
+  </div>
+</div>
+
+{% macro stock_table(title, items, region_id) %}
+<div class="erp-card p-3 mb-3">
+  <h2 class="h6 mb-2">{{ title }}</h2>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="{{ region_id }}">
+    <table class="table table-sm table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Item Name</th>
+          <th>Unit</th>
+          <th class="num-col">Balance Qty</th>
+          <th class="num-col">Ledger Sum</th>
+          <th class="num-col">Avg Cost (&#8377;)</th>
+          <th>Reconciled</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in items %}
+        <tr>
+          <td><code>{{ r.code }}</code></td>
+          <td><strong>{{ r.name }}</strong></td>
+          <td>{{ r.unit }}</td>
+          <td class="num-col fw-bold">{{ r.balance_qty }}</td>
+          <td class="num-col">{{ r.ledger_qty }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(r.avg_unit_cost) }}</td>
+          <td>
+            {% if r.is_reconciled %}<span class="badge text-bg-success">OK</span>
+            {% else %}<span class="badge text-bg-danger">Diff: {{ r.diff }}</span>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted text-center py-2">No items.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endmacro %}
+
+{{ stock_table("1. Raw Materials", raw_items, "Raw materials stock") }}
+{{ stock_table("2. Packaging Materials", pkg_items, "Packaging materials stock") }}
+{{ stock_table("3. Finished Goods", fg_items, "Finished goods stock") }}
+
+{% if batch_movements %}
+<div class="erp-card p-3">
+  <h2 class="h6 mb-2">Finished Goods Batch &amp; Expiry Tracking (FEFO Order)</h2>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Batch tracking">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>Batch / Lot #</th>
+          <th>Mfg / Entry Date</th>
+          <th>Expiry Date</th>
+          <th class="num-col">Qty Added</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in batch_movements %}
+        <tr>
+          <td>{{ m.product.name }}</td>
+          <td><code>{{ m.batch_no }}</code></td>
+          <td>{{ m.movement_date }}</td>
+          <td>{{ m.expiry_date or '-' }}</td>
+          <td class="num-col">+{{ "%.0f"|format(m.qty_delta) }} {{ m.unit }}</td>
+          <td>{{ m.source_ref }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

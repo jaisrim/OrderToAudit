@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Production &amp; Variance Report{% endblock %}
+{% block page_heading %}Production, Consumption &amp; Yield Variance Report{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+  <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
+  <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">Export PDF</a>
+</div>
+
+<div class="erp-card p-3">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Production variance report">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Run #</th>
+          <th>Date</th>
+          <th>Product</th>
+          <th class="num-col">Expected</th>
+          <th class="num-col">Actual Good</th>
+          <th class="num-col">Yield Var %</th>
+          <th>Material Variances (Planned vs Consumed)</th>
+          <th class="num-col">Cost / Pkt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in data.runs %}
+        <tr>
+          <td><a href="{{ url_for('production.detail', run_id=r.id) }}"><strong>{{ r.run_no }}</strong></a></td>
+          <td>{{ r.run_date }}</td>
+          <td>{{ r.product.name }}</td>
+          <td class="num-col">{{ "%.0f"|format(r.expected_output_qty) }}</td>
+          <td class="num-col">{{ "%.0f"|format(r.actual_good_qty) }}</td>
+          <td class="num-col {% if r.is_yield_flagged %}text-danger fw-bold{% endif %}">
+            {{ r.yield_variance_pct }}%
+            {% if r.is_yield_flagged %}<span class="badge text-bg-danger">FLAG</span>{% endif %}
+          </td>
+          <td class="small">
+            {% for mc in r.consumptions %}
+            <div>
+              {{ mc.raw_material.name }}: {{ mc.planned_qty }} vs {{ mc.total_consumed_qty }} {{ mc.unit }}
+              (Wastage: {{ mc.wastage_qty }})
+              <span class="{% if mc.is_variance_flagged %}text-danger fw-bold{% endif %}">[{{ mc.variance_pct }}%]</span>
+            </div>
+            {% endfor %}
+          </td>
+          <td class="num-col fw-bold">&#8377;{{ "%.2f"|format(r.cost_per_packet) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-muted text-center py-3">No production runs in selected period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

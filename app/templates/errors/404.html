@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Not Found{% endblock %}
+{% block content %}
+<div class="erp-card p-4 text-center mx-auto my-5" style="max-width: 520px;">
+  <h1 class="h4">404 — Page Not Found</h1>
+  <p class="text-muted">The requested record or page could not be found.</p>
+  <a href="{{ url_for('dashboard.home') }}" class="btn btn-primary">Back Home</a>
+</div>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Sign In{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <div class="row justify-content-center align-items-center g-4">
+    <div class="col-md-6 col-lg-5">
+      <div class="erp-card p-4">
+        <div class="mb-3">
+          <span class="badge text-bg-warning mb-2">South Indian Snacks Factory ERP</span>
+          <h1 class="h4 mb-1">Order-to-Audit System</h1>
+          <p class="text-muted small mb-0">{{ factory_name }}</p>
+        </div>
+
+        <form method="post" action="{{ url_for('auth.login') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="mb-3">
+            <label for="username" class="form-label fw-semibold">Username</label>
+            <input type="text" class="form-control" id="username" name="username" required autocomplete="username" data-error="username-err" placeholder="e.g. admin">
+            <div id="username-err" class="error-msg">Error: Enter your username.</div>
+          </div>
+          <div class="mb-3">
+            <label for="password" class="form-label fw-semibold">Password</label>
+            <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password" data-error="password-err">
+            <div id="password-err" class="error-msg">Error: Enter your password.</div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 fw-semibold">Sign In</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-md-6 col-lg-5">
+      <div class="erp-card p-4">
+        <h2 class="h6 text-uppercase text-muted mb-3">Demo Role Accounts (Password: <code>Demo@123</code>)</h2>
+        <div class="d-grid gap-2">
+          {% for uname, label, role_desc in [
+            ('salesman_a', 'Salesman A (Aravind)', 'Mobile Field Order Entry'),
+            ('salesman_b', 'Salesman B (Balaji)', 'Mobile Field Order Entry (Karnataka)'),
+            ('admin', 'Factory Admin (Priya)', 'Verify Orders, GST Invoice, Dispatch, Payments'),
+            ('supervisor', 'Production Supervisor (Karthik)', 'Issue RM, Record Output & Wastage'),
+            ('auditor', 'Accountant / Auditor (Meenakshi)', 'Read-Only Monthly Reports & Exports'),
+            ('owner', 'Owner (Sundaram)', 'KPI Dashboard, Alerts & Charts')
+          ] %}
+          <button type="button" class="btn btn-outline-secondary text-start btn-sm quick-login-btn" data-user="{{ uname }}">
+            <div class="fw-semibold">{{ label }} <code class="ms-1">{{ uname }}</code></div>
+            <div class="small text-muted">{{ role_desc }}</div>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.querySelectorAll('.quick-login-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('username').value = btn.dataset.user;
+      document.getElementById('password').value = 'Demo@123';
+      document.getElementById('username').focus();
+    });
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}Record Purchase{% endblock %}
+{% block page_heading %}Record Raw Material Purchase{% endblock %}
+{% block content %}
+<div class="erp-card p-4 mx-auto" style="max-width: 920px;">
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3 mb-3">
+      <div class="col-md-5">
+        <label class="form-label fw-semibold" for="sup_id">Supplier</label>
+        <select id="sup_id" name="supplier_id" class="form-select" required>
+          {% for s in suppliers %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.code }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label fw-semibold" for="p_date">Purchase Date</label>
+        <input id="p_date" name="purchase_date" type="date" class="form-control" value="{{ today }}" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label fw-semibold" for="sup_inv">Supplier Invoice Ref</label>
+        <input id="sup_inv" name="supplier_invoice_no" class="form-control" placeholder="e.g. CAM/26-27/104">
+      </div>
+    </div>
+
+    <h2 class="h6 mb-2">Line Items</h2>
+    <div id="purchaseRows" class="d-grid gap-2 mb-2">
+      <div class="row g-2 align-items-end purchase-row">
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Material</label>
+          <select name="raw_material_id[]" class="form-select mat-select" required>
+            {% for rm in materials %}
+            <option value="{{ rm.id }}" data-unit="{{ rm.unit }}" data-rate="{{ rm.current_avg_rate }}">{{ rm.name }} ({{ rm.unit }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Qty</label>
+          <input name="quantity[]" type="number" step="0.001" min="0.001" class="form-control" value="60" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Unit</label>
+          <select name="unit[]" class="form-select unit-select">
+            <option value="kg">kg</option>
+            <option value="g">g</option>
+            <option value="litre">litre</option>
+            <option value="ml">ml</option>
+            <option value="piece">piece</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">Rate (&#8377;)</label>
+          <input name="unit_price[]" type="number" step="0.01" min="0" class="form-control rate-input" value="45" required>
+        </div>
+        <div class="col-md-2">
+          <label class="form-label small fw-semibold">GST %</label>
+          <input name="gst_rate[]" type="number" step="0.01" min="0" class="form-control" value="0">
+        </div>
+      </div>
+    </div>
+    <button type="button" id="addPurchaseRow" class="btn btn-sm btn-outline-secondary mb-3">+ Add Item</button>
+
+    <div class="mb-3">
+      <label class="form-label small fw-semibold" for="p_notes">Notes</label>
+      <input id="p_notes" name="notes" class="form-control" placeholder="Optional remarks">
+    </div>
+
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Save Purchase &amp; Update Stock</button>
+      <a href="{{ url_for('purchases.index') }}" class="btn btn-outline-secondary">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function syncRowUnit(row) {
+    const sel = row.querySelector('.mat-select');
+    const opt = sel.options[sel.selectedIndex];
+    const unitSel = row.querySelector('.unit-select');
+    if (opt && opt.dataset.unit) unitSel.value = opt.dataset.unit;
+  }
+  document.querySelectorAll('.purchase-row').forEach(r => {
+    syncRowUnit(r);
+    r.querySelector('.mat-select').addEventListener('change', () => syncRowUnit(r));
+  });
+  document.getElementById('addPurchaseRow').addEventListener('click', () => {
+    const container = document.getElementById('purchaseRows');
+    const clone = container.querySelector('.purchase-row').cloneNode(true);
+    clone.querySelectorAll('input').forEach(i => { if (i.name === 'gst_rate[]') i.value = '0'; else i.value = ''; });
+    clone.querySelector('.mat-select').addEventListener('change', () => syncRowUnit(clone));
+    syncRowUnit(clone);
+    container.appendChild(clone);
+  });
+</script>
+{% endblock %}

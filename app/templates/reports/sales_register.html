@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Sales Register{% endblock %}
+{% block page_heading %}Sales Register ({{ start_date }} to {{ end_date }}){% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+  <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
+  <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">Export PDF</a>
+  <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='tally') }}" class="btn btn-sm btn-outline-dark">Export Tally XML</a>
+</div>
+
+<div class="erp-card p-3 mb-3">
+  <h2 class="h6 mb-2">Invoice-Wise Sales Register</h2>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Sales register">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Date</th>
+          <th>Customer</th>
+          <th>State</th>
+          <th class="num-col">Taxable</th>
+          <th class="num-col">CGST</th>
+          <th class="num-col">SGST</th>
+          <th class="num-col">IGST</th>
+          <th class="num-col">Total</th>
+          <th class="num-col">Outstanding</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in data.invoices %}
+        <tr>
+          <td><a href="{{ url_for('billing.invoice_detail', invoice_id=inv.id) }}">{{ inv.invoice_no }}</a></td>
+          <td>{{ inv.invoice_date }}</td>
+          <td>{{ inv.customer.name }}</td>
+          <td>{{ inv.place_of_supply_state }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(inv.taxable_value) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(inv.cgst_amount) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(inv.sgst_amount) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(inv.igst_amount) }}</td>
+          <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(inv.total_amount) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(inv.outstanding_amount) }}</td>
+          <td><span class="status-pill status-{{ inv.status }}">{{ inv.status }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="11" class="text-muted text-center py-3">No invoices in selected period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-2">Customer-Wise Summary</h2>
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Customer</th><th class="num-col">Invoices</th><th class="num-col">Taxable</th><th class="num-col">Total</th></tr></thead>
+        <tbody>
+          {% for c in data.by_customer %}
+          <tr><td>{{ c.customer_name }}</td><td class="num-col">{{ c.invoice_count }}</td><td class="num-col">&#8377;{{ "%.2f"|format(c.taxable) }}</td><td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(c.total) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-2">Product-Wise Summary</h2>
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Product</th><th class="num-col">Qty</th><th class="num-col">Taxable</th><th class="num-col">Total</th></tr></thead>
+        <tbody>
+          {% for p in data.by_product %}
+          <tr><td>{{ p.product_name }}</td><td class="num-col">{{ "%.0f"|format(p.qty) }}</td><td class="num-col">&#8377;{{ "%.2f"|format(p.taxable) }}</td><td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(p.total) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

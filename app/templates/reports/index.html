@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Monthly Reports Hub{% endblock %}
+{% block page_heading %}Monthly Auditor Reports &amp; Exports{% endblock %}
+{% block content %}
+<form method="get" class="erp-card p-3 mb-4 row g-2 align-items-end">
+  <div class="col-md-4">
+    <label class="form-label small fw-semibold" for="r_start">From Date</label>
+    <input id="r_start" name="start_date" type="date" class="form-control" value="{{ start_date.isoformat() }}">
+  </div>
+  <div class="col-md-4">
+    <label class="form-label small fw-semibold" for="r_end">To Date</label>
+    <input id="r_end" name="end_date" type="date" class="form-control" value="{{ end_date.isoformat() }}">
+  </div>
+  <div class="col-md-4">
+    <button type="submit" class="btn btn-primary w-100">Update Period</button>
+  </div>
+</form>
+
+<div class="row g-3">
+  <div class="col-md-6 col-lg-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6">1. Sales Register</h2>
+      <p class="small text-muted">Customer-wise &amp; product-wise sales. Taxable: <strong>&#8377;{{ "%.2f"|format(sales.totals.taxable) }}</strong> | Total: <strong>&#8377;{{ "%.2f"|format(sales.totals.total) }}</strong></p>
+      <div class="d-flex flex-wrap gap-1">
+        <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date) }}" class="btn btn-sm btn-primary">Open</a>
+        <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Excel</a>
+        <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">PDF</a>
+        <a href="{{ url_for('reports.sales_register', start_date=start_date, end_date=end_date, export='tally') }}" class="btn btn-sm btn-outline-dark">Tally XML</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6 col-lg-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6">2. GST Outward Summary (GSTR-1 / 3B)</h2>
+      <p class="small text-muted">Net Tax Liability: <strong>&#8377;{{ "%.2f"|format(gst.net.total_tax) }}</strong> (CGST+SGST+IGST)</p>
+      <div class="d-flex flex-wrap gap-1">
+        <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date) }}" class="btn btn-sm btn-primary">Open</a>
+        <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Excel</a>
+        <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">PDF</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6 col-lg-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6">3. Purchase Register</h2>
+      <p class="small text-muted">Period Purchases: <strong>&#8377;{{ "%.2f"|format(purchases.totals.total) }}</strong> ({{ purchases.purchases|length }} entries)</p>
+      <div class="d-flex flex-wrap gap-1">
+        <a href="{{ url_for('reports.purchase_register', start_date=start_date, end_date=end_date) }}" class="btn btn-sm btn-primary">Open</a>
+        <a href="{{ url_for('reports.purchase_register', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{{ url_for('reports.purchase_register', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Excel</a>
+        <a href="{{ url_for('reports.purchase_register', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">PDF</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6 col-lg-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6">4. Stock Summary &amp; Ledger</h2>
+      <p class="small text-muted">Opening + Receipts &minus; Issues/Sales = Closing for Raw, Packaging &amp; Finished Goods.</p>
+      <div class="d-flex flex-wrap gap-1">
+        <a href="{{ url_for('reports.stock_report', start_date=start_date, end_date=end_date) }}" class="btn btn-sm btn-primary">Open</a>
+        <a href="{{ url_for('reports.stock_report', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{{ url_for('reports.stock_report', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Excel</a>
+        <a href="{{ url_for('reports.stock_report', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">PDF</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6 col-lg-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6">5. Production &amp; Variance Report</h2>
+      <p class="small text-muted">Completed Runs: <strong>{{ prod.totals.completed }}</strong> | Flagged Variances: <strong class="text-danger">{{ prod.totals.flagged_runs }}</strong></p>
+      <div class="d-flex flex-wrap gap-1">
+        <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date) }}" class="btn btn-sm btn-primary">Open</a>
+        <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Excel</a>
+        <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">PDF</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6 col-lg-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6">6. Receivables &amp; Ageing</h2>
+      <p class="small text-muted">Total Outstanding: <strong class="text-danger">&#8377;{{ "%.2f"|format(recv.totals.total) }}</strong> across {{ recv.customers|length }} customer(s)</p>
+      <div class="d-flex flex-wrap gap-1">
+        <a href="{{ url_for('reports.receivables_report', as_of_date=end_date) }}" class="btn btn-sm btn-primary">Open</a>
+        <a href="{{ url_for('reports.receivables_report', as_of_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">CSV</a>
+        <a href="{{ url_for('reports.receivables_report', as_of_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Excel</a>
+        <a href="{{ url_for('reports.receivables_report', as_of_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">PDF</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

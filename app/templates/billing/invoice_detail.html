@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% block title %}{{ invoice.invoice_no }}{% endblock %}
+{% block page_heading %}Tax Invoice {{ invoice.invoice_no }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('billing.invoice_pdf', invoice_id=invoice.id) }}" class="btn btn-primary">
+    <i class="bi bi-file-earmark-pdf me-1"></i> Download GST Invoice PDF
+  </a>
+  <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="btn btn-success">
+    <i class="bi bi-whatsapp me-1"></i> Share via WhatsApp
+  </a>
+  <a href="{{ url_for('billing.invoices') }}" class="btn btn-outline-secondary">All Invoices</a>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-md-6">
+    <div class="erp-card p-3 h-100">
+      <div class="kpi-label">Billed To</div>
+      <div class="fw-bold mt-1">{{ invoice.customer.name }}</div>
+      <div class="small text-muted">
+        {{ invoice.customer.address }}, {{ invoice.customer.city }}<br>
+        State: {{ invoice.place_of_supply_state }} (Code: {{ invoice.place_of_supply_code }})<br>
+        GSTIN: <code>{{ invoice.customer.gstin or 'Unregistered' }}</code>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="erp-card p-3 h-100">
+      <div class="kpi-label">Invoice Metadata</div>
+      <div class="small mt-1">
+        <strong>Invoice No:</strong> {{ invoice.invoice_no }} (FY {{ invoice.financial_year }})<br>
+        <strong>Date:</strong> {{ invoice.invoice_date }} &bull; <strong>Due:</strong> {{ invoice.due_date }}<br>
+        <strong>Status:</strong> <span class="status-pill status-{{ invoice.status }}">{{ invoice.status }}</span>
+        &bull; <strong>Dispatched:</strong> {{ 'Yes (' ~ invoice.dispatches[0].dispatch_no ~ ')' if invoice.dispatches else 'Pending' }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Line Items -->
+<div class="erp-card p-3 mb-3">
+  <div class="table-wrapper mb-3" tabindex="0" role="region" aria-label="Invoice items">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>HSN</th>
+          <th class="num-col">Qty</th>
+          <th class="num-col">Rate</th>
+          <th class="num-col">Taxable</th>
+          <th class="num-col">CGST</th>
+          <th class="num-col">SGST</th>
+          <th class="num-col">IGST</th>
+          <th class="num-col">Line Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in invoice.items %}
+        <tr>
+          <td><strong>{{ item.product.name }}</strong></td>
+          <td>{{ item.hsn_code }}</td>
+          <td class="num-col">{{ "%.0f"|format(item.quantity) }} {{ item.product.unit }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(item.unit_price) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(item.taxable_value) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(item.cgst_amount) }} ({{ item.cgst_rate }}%)</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(item.sgst_amount) }} ({{ item.sgst_rate }}%)</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(item.igst_amount) }} ({{ item.igst_rate }}%)</td>
+          <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(item.line_total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="ms-auto bg-light border rounded p-3" style="max-width: 360px;">
+    <div class="d-flex justify-content-between small"><span>Taxable Value:</span><strong>&#8377;{{ "%.2f"|format(invoice.taxable_value) }}</strong></div>
+    <div class="d-flex justify-content-between small"><span>CGST:</span><strong>&#8377;{{ "%.2f"|format(invoice.cgst_amount) }}</strong></div>
+    <div class="d-flex justify-content-between small"><span>SGST:</span><strong>&#8377;{{ "%.2f"|format(invoice.sgst_amount) }}</strong></div>
+    <div class="d-flex justify-content-between small"><span>IGST:</span><strong>&#8377;{{ "%.2f"|format(invoice.igst_amount) }}</strong></div>
+    <div class="d-flex justify-content-between fw-bold border-top pt-2 mt-1"><span>Invoice Total:</span><span>&#8377;{{ "%.2f"|format(invoice.total_amount) }}</span></div>
+    <div class="d-flex justify-content-between small text-success mt-1"><span>Paid:</span><strong>&#8377;{{ "%.2f"|format(invoice.paid_amount) }}</strong></div>
+    <div class="d-flex justify-content-between fw-bold text-danger"><span>Balance Due:</span><span>&#8377;{{ "%.2f"|format(invoice.outstanding_amount) }}</span></div>
+  </div>
+</div>
+
+{% if current_user.has_role('admin') and invoice.status != 'cancelled' %}
+<div class="row g-3">
+  {% if not invoice.dispatches %}
+  <div class="col-md-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6 mb-2">1. Record Dispatch (Reduces FG Stock)</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="dispatch">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Dispatch Date</label>
+          <input name="dispatch_date" type="date" class="form-control form-control-sm" value="{{ today }}" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Vehicle No</label>
+          <input name="vehicle_no" class="form-control form-control-sm" placeholder="TN-45-AB-1234">
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Driver / Transport</label>
+          <input name="driver_name" class="form-control form-control-sm">
+        </div>
+        <button type="submit" class="btn btn-warning w-100">Dispatch &amp; Deduct Stock</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if invoice.outstanding_amount > 0 %}
+  <div class="col-md-4">
+    <div class="erp-card p-3 h-100">
+      <h2 class="h6 mb-2">2. Record Customer Payment</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="payment">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Amount (&#8377;) — Max &#8377;{{ "%.2f"|format(invoice.outstanding_amount) }}</label>
+          <input name="amount" type="number" step="0.01" min="0.01" max="{{ invoice.outstanding_amount }}" class="form-control form-control-sm" value="{{ invoice.outstanding_amount }}" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Mode</label>
+            <select name="payment_mode" class="form-select form-select-sm">
+              <option value="upi">UPI</option>
+              <option value="neft">NEFT / Bank</option>
+              <option value="cash">Cash</option>
+              <option value="cheque">Cheque</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold">Date</label>
+            <input name="payment_date" type="date" class="form-control form-control-sm" value="{{ today }}">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Reference / UTR</label>
+          <input name="reference_no" class="form-control form-control-sm">
+        </div>
+        <button type="submit" class="btn btn-success w-100">Record Payment</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if invoice.paid_amount == 0 %}
+  <div class="col-md-4">
+    <div class="erp-card p-3 h-100 border-danger">
+      <h2 class="h6 mb-2 text-danger">Cancel via Credit Note</h2>
+      <p class="small text-muted">Posted invoices cannot be deleted. Cancellation issues a GST Credit Note.</p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="action" value="cancel_credit_note">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Cancellation Reason</label>
+          <input name="reason" class="form-control form-control-sm" required>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="checkbox" name="restore_stock" id="restoreStockChk" checked>
+          <label class="form-check-label small" for="restoreStockChk">Restore dispatched FG stock</label>
+        </div>
+        <button type="submit" class="btn btn-outline-danger btn-sm w-100">Issue Credit Note &amp; Cancel</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if invoice.credit_notes %}
+<div class="alert alert-danger mt-3">
+  <strong>Credit Note Issued:</strong> {{ invoice.credit_notes[0].credit_note_no }} ({{ invoice.credit_notes[0].issue_date }}) — {{ invoice.credit_notes[0].reason }} | Reversed: &#8377;{{ "%.2f"|format(invoice.credit_notes[0].total_amount) }}
+</div>
+{% endif %}
+
+{% if invoice.payments %}
+<div class="erp-card p-3 mt-3">
+  <h2 class="h6 mb-2">Payment History for {{ invoice.invoice_no }}</h2>
+  <ul class="list-group list-group-flush small">
+    {% for p in invoice.payments %}
+    <li class="list-group-item px-0 d-flex justify-content-between">
+      <span><strong>{{ p.payment_no }}</strong> ({{ p.payment_date }}) via {{ p.payment_mode.upper() }} {{ p.reference_no }}</span>
+      <strong class="text-success">&#8377;{{ "%.2f"|format(p.amount) }}</strong>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

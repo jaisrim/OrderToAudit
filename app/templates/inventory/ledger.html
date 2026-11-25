@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Stock Ledger{% endblock %}
+{% block page_heading %}Immutable Stock Movement Ledger{% endblock %}
+{% block content %}
+<form method="get" class="erp-card p-3 mb-3 row g-2 align-items-end">
+  <div class="col-md-5">
+    <label class="form-label small fw-semibold" for="f_item">Filter by Item</label>
+    <select id="f_item" name="item" class="form-select">
+      <option value="">All Raw Materials &amp; Finished Products</option>
+      <optgroup label="Raw &amp; Packaging Materials">
+        {% for rm in raw_materials %}
+        <option value="rm_{{ rm.id }}" {% if item_filter == 'rm_' ~ rm.id %}selected{% endif %}>{{ rm.name }} ({{ rm.code }})</option>
+        {% endfor %}
+      </optgroup>
+      <optgroup label="Finished Goods">
+        {% for p in products %}
+        <option value="fg_{{ p.id }}" {% if item_filter == 'fg_' ~ p.id %}selected{% endif %}>{{ p.name }} ({{ p.sku }})</option>
+        {% endfor %}
+      </optgroup>
+    </select>
+  </div>
+  <div class="col-md-4">
+    <label class="form-label small fw-semibold" for="f_type">Movement Type</label>
+    <select id="f_type" name="type" class="form-select">
+      <option value="">All Types</option>
+      {% for t in ['OPENING', 'PURCHASE_IN', 'PRODUCTION_ISSUE', 'PRODUCTION_WASTAGE', 'PRODUCTION_OUT', 'DISPATCH_OUT', 'ADJUSTMENT'] %}
+      <option value="{{ t }}" {% if mtype == t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3 d-flex gap-2">
+    <button type="submit" class="btn btn-primary flex-grow-1">Apply Filter</button>
+    <a href="{{ url_for('inventory.ledger') }}" class="btn btn-outline-secondary">Reset</a>
+  </div>
+</form>
+
+<div class="erp-card p-3">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Stock ledger">
+    <table class="table table-sm table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Item</th>
+          <th>Type</th>
+          <th class="num-col">Delta</th>
+          <th class="num-col">Balance After</th>
+          <th>Source Document</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in movements %}
+        <tr>
+          <td>{{ m.movement_date }}</td>
+          <td>
+            {% if m.item_type == 'raw_material' %}
+              <strong>{{ m.raw_material.name }}</strong>
+            {% else %}
+              <strong>{{ m.product.name }}</strong>
+            {% endif %}
+          </td>
+          <td><span class="badge text-bg-light border">{{ m.movement_type }}</span></td>
+          <td class="num-col fw-semibold {% if m.qty_delta > 0 %}text-success{% else %}text-danger{% endif %}">
+            {{ '+' if m.qty_delta > 0 else '' }}{{ m.qty_delta }} {{ m.unit }}
+          </td>
+          <td class="num-col">{{ m.balance_after }} {{ m.unit }}</td>
+          <td><code>{{ m.source_type }}: {{ m.source_ref }}</code></td>
+          <td class="small text-muted">{{ m.notes }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted text-center py-4">No movements match filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

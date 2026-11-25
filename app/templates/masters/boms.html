@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Bills of Materials (BOM){% endblock %}
+{% block page_heading %}Recipes &amp; Bills of Materials (BOM){% endblock %}
+{% block content %}
+<div class="row g-4">
+  {% if current_user.has_role('admin') %}
+  <div class="col-lg-5">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Create New BOM</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="b_prod">Finished Product</label>
+          <select id="b_prod" name="product_id" class="form-select" required>
+            {% for p in products %}
+            <option value="{{ p.id }}">{{ p.name }} ({{ p.sku }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-8">
+            <label class="form-label small fw-semibold" for="b_name">BOM Name</label>
+            <input id="b_name" name="name" class="form-control" placeholder="e.g. Banana Chips Standard Batch" required>
+          </div>
+          <div class="col-4">
+            <label class="form-label small fw-semibold" for="b_yield">Expected Pkts</label>
+            <input id="b_yield" name="expected_yield_packets" type="number" step="0.001" class="form-control" value="200" required>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Ingredients &amp; Packaging per Batch</label>
+          <div id="bomRows" class="d-grid gap-2">
+            <div class="row g-1 bom-row">
+              <div class="col-7">
+                <select name="raw_material_id[]" class="form-select form-select-sm" required>
+                  <option value="">-- Select Material --</option>
+                  {% for m in materials %}
+                  <option value="{{ m.id }}">{{ m.name }} ({{ m.unit }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-5">
+                <input name="qty_per_batch[]" type="number" step="0.001" min="0.001" class="form-control form-control-sm" placeholder="Qty" required>
+              </div>
+            </div>
+          </div>
+          <button type="button" id="addBomRow" class="btn btn-sm btn-outline-secondary mt-2">+ Add Ingredient Row</button>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="b_notes">Notes</label>
+          <textarea id="b_notes" name="notes" rows="2" class="form-control"></textarea>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Save Active BOM</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{% if current_user.has_role('admin') %}col-lg-7{% else %}col-12{% endif %}">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Registered BOM Recipes</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="BOM list">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>BOM Name</th>
+              <th class="num-col">Expected Yield</th>
+              <th>Ingredients</th>
+              <th>Status</th>
+              <th>View / Edit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in boms %}
+            <tr>
+              <td><strong>{{ b.product.name }}</strong><div class="small text-muted">{{ b.product.sku }}</div></td>
+              <td>{{ b.name }}</td>
+              <td class="num-col">{{ "%.0f"|format(b.expected_yield_packets) }} pkts</td>
+              <td>{{ b.items|length }} items</td>
+              <td>
+                {% if b.is_active %}<span class="badge text-bg-success">Active</span>
+                {% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}
+              </td>
+              <td><a href="{{ url_for('masters.bom_detail', bom_id=b.id) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('addBomRow')?.addEventListener('click', () => {
+    const container = document.getElementById('bomRows');
+    const first = container.querySelector('.bom-row');
+    const clone = first.cloneNode(true);
+    clone.querySelectorAll('input').forEach(i => i.value = '');
+    clone.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+    container.appendChild(clone);
+  });
+</script>
+{% endblock %}

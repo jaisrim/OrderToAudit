@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Stock Report{% endblock %}
+{% block page_heading %}Period Stock Report ({{ start_date }} to {{ end_date }}){% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('reports.stock_report', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+  <a href="{{ url_for('reports.stock_report', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
+  <a href="{{ url_for('reports.stock_report', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">Export PDF</a>
+  <a href="{{ url_for('inventory.ledger') }}" class="btn btn-sm btn-outline-primary">Open Stock Ledger</a>
+</div>
+
+<div class="erp-card p-3">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Period stock report">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Code</th>
+          <th>Item Name</th>
+          <th>Unit</th>
+          <th class="num-col">Opening</th>
+          <th class="num-col">Receipts (+)</th>
+          <th class="num-col">Issues / Sales (-)</th>
+          <th class="num-col">Closing</th>
+          <th class="num-col">Rate (&#8377;)</th>
+          <th class="num-col">Closing Value (&#8377;)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><span class="badge text-bg-light border">{{ r.category }}</span></td>
+          <td><code>{{ r.code }}</code></td>
+          <td><strong>{{ r.name }}</strong></td>
+          <td>{{ r.unit }}</td>
+          <td class="num-col">{{ r.opening }}</td>
+          <td class="num-col text-success">{{ r.receipts }}</td>
+          <td class="num-col text-danger">{{ r.issues }}</td>
+          <td class="num-col fw-bold">{{ r.closing }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(r.rate) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(r.closing_value) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

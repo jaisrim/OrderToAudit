@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="{{ 'ta' if session.get('lang') == 'ta' else 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Order-to-Audit ERP{% endblock %} — {{ factory_name }}</title>
+  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  {% set lang = session.get('lang', 'en') %}
+  <div class="erp-shell">
+    {% if current_user.is_authenticated %}
+    <aside id="erpSidebar" class="erp-sidebar" aria-label="Primary Navigation">
+      <div class="erp-brand">
+        <div class="erp-brand-title">
+          <span class="erp-brand-badge" aria-hidden="true"></span>
+          <span>OrderToAudit ERP</span>
+        </div>
+        <div class="small text-secondary mt-1">{{ factory_name }}</div>
+      </div>
+
+      <nav class="flex-grow-1 overflow-auto">
+        {% if current_user.has_role('owner') %}
+        <div class="erp-nav-section">Executive</div>
+        <a class="erp-nav-link" href="{{ url_for('dashboard.owner_home') }}" {% if request.endpoint == 'dashboard.owner_home' %}aria-current="page"{% endif %}>
+          <i class="bi bi-speedometer2" aria-hidden="true"></i> Owner Dashboard
+        </a>
+        {% endif %}
+
+        {% if current_user.has_role('admin') %}
+        <div class="erp-nav-section">Factory Desk</div>
+        <a class="erp-nav-link" href="{{ url_for('dashboard.admin_home') }}" {% if request.endpoint == 'dashboard.admin_home' %}aria-current="page"{% endif %}>
+          <i class="bi bi-kanban" aria-hidden="true"></i> Admin Workbench
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('dashboard.owner_home') }}" {% if request.endpoint == 'dashboard.owner_home' %}aria-current="page"{% endif %}>
+          <i class="bi bi-graph-up" aria-hidden="true"></i> Business Overview
+        </a>
+        {% endif %}
+
+        {% if current_user.has_role('salesman', 'admin') %}
+        <div class="erp-nav-section">{{ 'விற்பனை / Sales' if lang == 'ta' else 'Field Sales' }}</div>
+        <a class="erp-nav-link" href="{{ url_for('sales.mobile_order') }}" {% if request.endpoint == 'sales.mobile_order' %}aria-current="page"{% endif %}>
+          <i class="bi bi-phone" aria-hidden="true"></i> {{ 'புதிய ஆர்டர் / New Order' if lang == 'ta' else 'Mobile Order Entry' }}
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('sales.my_orders') }}" {% if request.endpoint == 'sales.my_orders' %}aria-current="page"{% endif %}>
+          <i class="bi bi-bag-check" aria-hidden="true"></i> My Orders &amp; Sales
+        </a>
+        {% endif %}
+
+        {% if current_user.has_role('admin', 'owner', 'accountant') %}
+        <a class="erp-nav-link" href="{{ url_for('sales.order_queue') }}" {% if request.endpoint == 'sales.order_queue' %}aria-current="page"{% endif %}>
+          <i class="bi bi-inboxes" aria-hidden="true"></i> All Sales Orders
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('billing.invoices') }}" {% if request.endpoint in ['billing.invoices', 'billing.invoice_detail'] %}aria-current="page"{% endif %}>
+          <i class="bi bi-receipt" aria-hidden="true"></i> GST Invoices
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('billing.payments') }}" {% if request.endpoint == 'billing.payments' %}aria-current="page"{% endif %}>
+          <i class="bi bi-cash-coin" aria-hidden="true"></i> Payments &amp; Dues
+        </a>
+        {% endif %}
+
+        {% if current_user.has_role('production', 'admin', 'owner', 'accountant') %}
+        <div class="erp-nav-section">{{ 'உற்பத்தி & இருப்பு / Production' if lang == 'ta' else 'Production & Stock' }}</div>
+        {% if current_user.has_role('production', 'admin', 'owner') %}
+        <a class="erp-nav-link" href="{{ url_for('dashboard.production_home') }}" {% if request.endpoint == 'dashboard.production_home' %}aria-current="page"{% endif %}>
+          <i class="bi bi-gear-wide-connected" aria-hidden="true"></i> {{ 'உற்பத்தி தளம் / Floor Home' if lang == 'ta' else 'Production Floor' }}
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('production.planner') }}" {% if request.endpoint == 'production.planner' %}aria-current="page"{% endif %}>
+          <i class="bi bi-calendar2-check" aria-hidden="true"></i> Demand Planner
+        </a>
+        {% endif %}
+        <a class="erp-nav-link" href="{{ url_for('production.index') }}" {% if request.endpoint in ['production.index', 'production.new_run', 'production.detail'] %}aria-current="page"{% endif %}>
+          <i class="bi bi-box-seam" aria-hidden="true"></i> {{ 'உற்பத்தி ஓட்டங்கள் / Runs' if lang == 'ta' else 'Production Runs' }}
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('purchases.index') }}" {% if request.endpoint in ['purchases.index', 'purchases.new_purchase'] %}aria-current="page"{% endif %}>
+          <i class="bi bi-truck" aria-hidden="true"></i> Purchases (RM)
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('inventory.summary') }}" {% if request.endpoint == 'inventory.summary' %}aria-current="page"{% endif %}>
+          <i class="bi bi-boxes" aria-hidden="true"></i> Stock Summary
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('inventory.ledger') }}" {% if request.endpoint == 'inventory.ledger' %}aria-current="page"{% endif %}>
+          <i class="bi bi-journal-text" aria-hidden="true"></i> Stock Ledger
+        </a>
+        {% endif %}
+
+        {% if current_user.has_role('admin', 'owner', 'production', 'accountant') %}
+        <div class="erp-nav-section">Masters</div>
+        <a class="erp-nav-link" href="{{ url_for('masters.products') }}" {% if request.endpoint == 'masters.products' %}aria-current="page"{% endif %}>
+          <i class="bi bi-tag" aria-hidden="true"></i> Products &amp; Pricing
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('masters.materials') }}" {% if request.endpoint == 'masters.materials' %}aria-current="page"{% endif %}>
+          <i class="bi bi-basket" aria-hidden="true"></i> Raw &amp; Packaging
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('masters.boms') }}" {% if request.endpoint in ['masters.boms', 'masters.bom_detail'] %}aria-current="page"{% endif %}>
+          <i class="bi bi-diagram-3" aria-hidden="true"></i> Recipes (BOM)
+        </a>
+        {% endif %}
+        {% if current_user.has_role('admin', 'owner', 'accountant') %}
+        <a class="erp-nav-link" href="{{ url_for('masters.customers') }}" {% if request.endpoint == 'masters.customers' %}aria-current="page"{% endif %}>
+          <i class="bi bi-shop" aria-hidden="true"></i> Customers
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('masters.suppliers') }}" {% if request.endpoint == 'masters.suppliers' %}aria-current="page"{% endif %}>
+          <i class="bi bi-building" aria-hidden="true"></i> Suppliers
+        </a>
+        {% endif %}
+
+        {% if current_user.has_role('accountant', 'owner', 'admin') %}
+        <div class="erp-nav-section">Audit &amp; Reports</div>
+        <a class="erp-nav-link" href="{{ url_for('reports.index') }}" {% if request.endpoint == 'reports.index' %}aria-current="page"{% endif %}>
+          <i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i> Monthly Reports Hub
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('reports.gst_summary') }}" {% if request.endpoint == 'reports.gst_summary' %}aria-current="page"{% endif %}>
+          <i class="bi bi-percent" aria-hidden="true"></i> GST (GSTR-1/3B)
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('reports.costing_report') }}" {% if request.endpoint == 'reports.costing_report' %}aria-current="page"{% endif %}>
+          <i class="bi bi-calculator" aria-hidden="true"></i> Cost per Packet
+        </a>
+        <a class="erp-nav-link" href="{{ url_for('reports.audit_log') }}" {% if request.endpoint == 'reports.audit_log' %}aria-current="page"{% endif %}>
+          <i class="bi bi-shield-check" aria-hidden="true"></i> Audit Trail
+        </a>
+        {% endif %}
+
+        {% if current_user.has_role('admin') %}
+        <div class="erp-nav-section">Administration</div>
+        <a class="erp-nav-link" href="{{ url_for('auth.manage_users') }}" {% if request.endpoint == 'auth.manage_users' %}aria-current="page"{% endif %}>
+          <i class="bi bi-people" aria-hidden="true"></i> Users &amp; Roles
+        </a>
+        {% endif %}
+      </nav>
+
+      <div class="pt-2 border-top border-secondary border-opacity-25 small">
+        <div class="text-white fw-semibold">{{ current_user.full_name }}</div>
+        <div class="text-secondary">{{ current_user.role.display_name }}</div>
+      </div>
+    </aside>
+    {% endif %}
+
+    <div class="erp-main">
+      {% if current_user.is_authenticated %}
+      <header class="erp-topbar">
+        <div class="d-flex align-items-center gap-2">
+          <button id="sidebarToggle" type="button" class="btn btn-outline-secondary d-lg-none" aria-label="Toggle Menu" aria-expanded="false">
+            <i class="bi bi-list" aria-hidden="true"></i>
+          </button>
+          <div>
+            <div class="fw-semibold">{% block page_heading %}Order-to-Audit ERP{% endblock %}</div>
+            <div class="small text-muted">GSTIN: {{ factory_gstin }} &bull; State: {{ factory_state }}</div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <form method="post" action="{{ url_for('auth.set_lang', lang='ta' if lang == 'en' else 'en') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary" title="Toggle English / Tamil labels">
+              <i class="bi bi-translate" aria-hidden="true"></i> {{ 'தமிழ்' if lang == 'en' else 'English' }}
+            </button>
+          </form>
+          <span class="badge text-bg-light border">{{ current_user.role.display_name }}</span>
+          <form method="post" action="{{ url_for('auth.logout') }}" class="m-0">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-danger">Sign Out</button>
+          </form>
+        </div>
+      </header>
+      {% endif %}
+
+      <main class="erp-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            {% for category, msg in messages %}
+              <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
+                {{ msg }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+              </div>
+            {% endfor %}
+          {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

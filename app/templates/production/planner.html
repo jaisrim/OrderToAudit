@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Production Demand Planner{% endblock %}
+{% block page_heading %}Production Planning from Pending Orders{% endblock %}
+{% block content %}
+<div class="erp-card p-3">
+  <p class="text-muted small">Compares all pending (submitted &amp; approved) sales orders against current finished-goods stock and recommends BOM batch counts.</p>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Demand planner">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th class="num-col">Pending Order Qty</th>
+          <th class="num-col">Finished Goods Stock</th>
+          <th class="num-col">Shortfall</th>
+          <th class="num-col">Batch Yield</th>
+          <th class="num-col">Suggested Batches</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in plan %}
+        <tr>
+          <td><strong>{{ d.product.name }}</strong></td>
+          <td class="num-col">{{ "%.0f"|format(d.pending_demand) }}</td>
+          <td class="num-col">{{ "%.0f"|format(d.available_stock) }}</td>
+          <td class="num-col {% if d.shortfall > 0 %}text-danger fw-bold{% endif %}">{{ "%.0f"|format(d.shortfall) }}</td>
+          <td class="num-col">{{ "%.0f"|format(d.batch_yield) }}</td>
+          <td class="num-col fw-bold">{{ d.suggested_batches }}</td>
+          <td>
+            {% if d.suggested_batches > 0 and d.bom and current_user.has_role('production', 'admin') %}
+            <a href="{{ url_for('production.new_run', product_id=d.product.id, batches=d.suggested_batches) }}" class="btn btn-sm btn-primary">
+              Start {{ d.suggested_batches }} Batch(es)
+            </a>
+            {% elif d.shortfall == 0 %}
+            <span class="badge text-bg-success">Stock Sufficient</span>
+            {% else %}
+            <span class="text-muted small">Needs BOM</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted text-center py-4">No pending sales demand right now.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

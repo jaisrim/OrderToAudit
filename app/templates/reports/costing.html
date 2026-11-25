@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Cost Per Packet{% endblock %}
+{% block page_heading %}Cost Per Packet &amp; Gross Margin Analysis{% endblock %}
+{% block content %}
+<div class="alert alert-info small">
+  <strong>Costing Methodology:</strong> Raw &amp; packaging materials are valued at <strong>Weighted Average Cost (WAC)</strong> (all consumed + damaged/wastage units included). Direct overheads (Labour + Gas/Power) are attributed to each production run. <code>Cost/Packet = (Material Cost + Overheads) &divide; Actual Good Packets</code>.
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('reports.costing_report', export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+  <a href="{{ url_for('reports.costing_report', export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
+  <a href="{{ url_for('reports.costing_report', export='pdf') }}" class="btn btn-sm btn-outline-danger">Export PDF</a>
+</div>
+
+<div class="erp-card p-3">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Cost per packet report">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Run #</th>
+          <th>Product</th>
+          <th class="num-col">Good Pkts</th>
+          <th class="num-col">Material Cost</th>
+          <th class="num-col">Overheads</th>
+          <th class="num-col">Total Cost</th>
+          <th class="num-col">Cost / Pkt</th>
+          <th class="num-col">Sell Price</th>
+          <th class="num-col">Margin / Pkt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in runs %}
+        {% set margin = r.product.selling_price - r.cost_per_packet %}
+        <tr>
+          <td><a href="{{ url_for('production.detail', run_id=r.id) }}">{{ r.run_no }}</a></td>
+          <td><strong>{{ r.product.name }}</strong></td>
+          <td class="num-col">{{ "%.0f"|format(r.actual_good_qty) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(r.material_cost) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(r.overhead_cost) }}</td>
+          <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(r.total_cost) }}</td>
+          <td class="num-col fw-bold text-primary">&#8377;{{ "%.2f"|format(r.cost_per_packet) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(r.product.selling_price) }}</td>
+          <td class="num-col fw-bold {% if margin > 0 %}text-success{% else %}text-danger{% endif %}">&#8377;{{ "%.2f"|format(margin) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="text-muted text-center py-3">No completed runs yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

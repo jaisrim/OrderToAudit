@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Purchase Register{% endblock %}
+{% block page_heading %}Purchase Register ({{ start_date }} to {{ end_date }}){% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('reports.purchase_register', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+  <a href="{{ url_for('reports.purchase_register', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
+  <a href="{{ url_for('reports.purchase_register', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">Export PDF</a>
+</div>
+
+<div class="erp-card p-3">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Purchase register">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Purchase #</th>
+          <th>Date</th>
+          <th>Supplier</th>
+          <th>Items</th>
+          <th class="num-col">Subtotal</th>
+          <th class="num-col">GST</th>
+          <th class="num-col">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in data.purchases %}
+        <tr>
+          <td><strong>{{ p.purchase_no }}</strong></td>
+          <td>{{ p.purchase_date }}</td>
+          <td>{{ p.supplier.name }}</td>
+          <td class="small">{% for i in p.items %}{{ i.raw_material.name }} ({{ i.quantity }} {{ i.unit }} @ &#8377;{{ "%.2f"|format(i.unit_price) }})<br>{% endfor %}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(p.subtotal) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(p.gst_amount) }}</td>
+          <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(p.total_amount) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted text-center py-3">No purchases in period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

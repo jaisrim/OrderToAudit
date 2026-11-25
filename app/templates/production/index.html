@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Production Runs{% endblock %}
+{% block page_heading %}BOM-Based Production Runs{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="small text-muted">Variances exceeding <strong>{{ variance_tolerance_pct }}%</strong> are automatically flagged for supervisor &amp; owner review.</div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('production.planner') }}" class="btn btn-outline-warning">Demand Planner</a>
+    {% if current_user.has_role('production', 'admin') %}
+    <a href="{{ url_for('production.new_run') }}" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i> Start Production Run</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="erp-card p-3">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Production runs">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Run #</th>
+          <th>Date</th>
+          <th>Product (Batch)</th>
+          <th class="num-col">Expected</th>
+          <th class="num-col">Actual Good</th>
+          <th class="num-col">Yield Var</th>
+          <th class="num-col">Total Cost</th>
+          <th class="num-col">Cost / Pkt</th>
+          <th>Status</th>
+          <th>Open</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in runs %}
+        <tr>
+          <td><strong>{{ r.run_no }}</strong></td>
+          <td>{{ r.run_date }}</td>
+          <td>
+            {{ r.product.name }}
+            <div class="small text-muted">Lot: {{ r.batch_no }}{% if r.expiry_date %} (Exp: {{ r.expiry_date }}){% endif %}</div>
+          </td>
+          <td class="num-col">{{ "%.0f"|format(r.expected_output_qty) }}</td>
+          <td class="num-col">{{ "%.0f"|format(r.actual_good_qty) if r.status == 'completed' else '-' }}</td>
+          <td class="num-col">
+            {% if r.status == 'completed' %}
+              <span class="{% if r.is_yield_flagged %}text-danger fw-bold{% endif %}">
+                {{ r.yield_variance_pct }}%
+              </span>
+              {% if r.is_yield_flagged %}<span class="badge text-bg-danger ms-1">Flag</span>{% endif %}
+            {% else %}-{% endif %}
+          </td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(r.total_cost) }}</td>
+          <td class="num-col fw-semibold">{% if r.status == 'completed' %}&#8377;{{ "%.2f"|format(r.cost_per_packet) }}{% else %}-{% endif %}</td>
+          <td><span class="status-pill status-{{ r.status }}">{{ r.status.replace('_', ' ') }}</span></td>
+          <td><a href="{{ url_for('production.detail', run_id=r.id) }}" class="btn btn-sm btn-outline-primary">Details</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="10" class="text-muted text-center py-4">No production runs started yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

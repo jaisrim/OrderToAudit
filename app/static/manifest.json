@@ -1,0 +1,8 @@
+{
+  "name": "Sri Kaveri Snacks — Order-to-Audit ERP",
+  "short_name": "OrderToAudit",
+  "start_url": "/sales/mobile",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#142842"
+}

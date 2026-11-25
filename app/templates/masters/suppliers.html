@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Suppliers{% endblock %}
+{% block page_heading %}Raw Material &amp; Packaging Suppliers{% endblock %}
+{% block content %}
+<div class="row g-4">
+  {% if current_user.has_role('admin') %}
+  <div class="col-lg-4">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Add Supplier</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="s_code">Supplier Code</label>
+          <input id="s_code" name="code" class="form-control" placeholder="SUP-04" required>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="s_name">Supplier Name</label>
+          <input id="s_name" name="name" class="form-control" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="s_gst">GSTIN</label>
+            <input id="s_gst" name="gstin" class="form-control">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="s_ph">Phone</label>
+            <input id="s_ph" name="phone" class="form-control">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="s_addr">Address</label>
+          <input id="s_addr" name="address" class="form-control">
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-7">
+            <label class="form-label small fw-semibold" for="s_st">State</label>
+            <input id="s_st" name="state" class="form-control" value="Tamil Nadu">
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold" for="s_sc">State Code</label>
+            <input id="s_sc" name="state_code" class="form-control" value="33">
+          </div>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Save Supplier</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{% if current_user.has_role('admin') %}col-lg-8{% else %}col-12{% endif %}">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Supplier Directory</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Suppliers">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>GSTIN</th>
+              <th>Phone</th>
+              <th>State</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in suppliers %}
+            <tr>
+              <td><code>{{ s.code }}</code></td>
+              <td><strong>{{ s.name }}</strong><div class="small text-muted">{{ s.address }}</div></td>
+              <td><code>{{ s.gstin or '-' }}</code></td>
+              <td>{{ s.phone or '-' }}</td>
+              <td>{{ s.state }} ({{ s.state_code }})</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

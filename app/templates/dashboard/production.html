@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% set lang = session.get('lang', 'en') %}
+{% block title %}Production Floor{% endblock %}
+{% block page_heading %}{{ 'உற்பத்தி தளம் / Production Floor' if lang == 'ta' else 'Production Floor Workbench' }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('production.new_run') }}" class="btn btn-primary btn-lg">
+    <i class="bi bi-play-circle me-1"></i> {{ 'புதிய உற்பத்தி / Start Production Run' if lang == 'ta' else 'Start Production Run' }}
+  </a>
+  <a href="{{ url_for('purchases.new_purchase') }}" class="btn btn-outline-secondary btn-lg">
+    <i class="bi bi-truck me-1"></i> {{ 'மூலப்பொருள் வரவு / Record RM Receipt' if lang == 'ta' else 'Record RM Purchase' }}
+  </a>
+  <a href="{{ url_for('production.planner') }}" class="btn btn-outline-warning btn-lg">
+    <i class="bi bi-calendar-check me-1"></i> Demand Planner
+  </a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="erp-card p-3 mb-3">
+      <h2 class="h6 mb-3">{{ 'நடப்பில் உள்ள ஓட்டங்கள் / Active In-Progress Runs' if lang == 'ta' else 'Active In-Progress Production Runs' }}</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="In progress runs">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Run #</th>
+              <th>Product</th>
+              <th class="num-col">Expected</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in in_progress_runs %}
+            <tr>
+              <td><strong>{{ r.run_no }}</strong><div class="small text-muted">Batch {{ r.batch_no }}</div></td>
+              <td>{{ r.product.name }}</td>
+              <td class="num-col">{{ "%.0f"|format(r.expected_output_qty) }} pkts</td>
+              <td><a href="{{ url_for('production.detail', run_id=r.id) }}" class="btn btn-sm btn-success">Enter Output &amp; Complete</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-muted text-center py-3">No runs in progress.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if demand_plan %}
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-2 text-warning">Pending Order Production Demand</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Demand plan">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th class="num-col">Pending Orders</th>
+              <th class="num-col">In Stock</th>
+              <th class="num-col">Shortfall</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in demand_plan %}
+            <tr>
+              <td>{{ d.product.name }}</td>
+              <td class="num-col">{{ "%.0f"|format(d.pending_demand) }}</td>
+              <td class="num-col">{{ "%.0f"|format(d.available_stock) }}</td>
+              <td class="num-col text-danger fw-bold">{{ "%.0f"|format(d.shortfall) }}</td>
+              <td>
+                {% if d.suggested_batches > 0 %}
+                <a href="{{ url_for('production.new_run', product_id=d.product.id, batches=d.suggested_batches) }}" class="btn btn-sm btn-outline-primary">
+                  Make {{ d.suggested_batches }} batch
+                </a>
+                {% else %}
+                <span class="badge text-bg-success">Covered</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-5">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">{{ 'மூலப்பொருள் மற்றும் பேக்கிங் இருப்பு / RM & Packaging Stock' if lang == 'ta' else 'Raw & Packaging Stock' }}</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Raw material stock">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th class="num-col">Available</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in raw_stocks %}
+            <tr>
+              <td>{{ item.rm.name }} <span class="badge text-bg-light border">{{ item.rm.material_type }}</span></td>
+              <td class="num-col {% if item.qty <= item.rm.reorder_level %}text-danger fw-bold{% endif %}">
+                {{ item.qty }} {{ item.rm.unit }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

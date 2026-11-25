@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}GST Summary{% endblock %}
+{% block page_heading %}GST Outward Supplies Summary (GSTR-1 / GSTR-3B){% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+  <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
+  <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">Export PDF</a>
+</div>
+
+<div class="erp-card p-3 mb-3">
+  <h2 class="h6 mb-2">GSTR-1 / Credit Notes Summary</h2>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="GSTR-1 summary">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Supply Section</th>
+          <th class="num-col">Docs</th>
+          <th class="num-col">Taxable Value</th>
+          <th class="num-col">CGST</th>
+          <th class="num-col">SGST</th>
+          <th class="num-col">IGST</th>
+          <th class="num-col">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in data.gstr1_sections %}
+        <tr>
+          <td>{{ s.section }}</td>
+          <td class="num-col">{{ s.count }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.taxable) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.cgst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.sgst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.igst) }}</td>
+          <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(s.total) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="erp-card p-3 mb-3">
+  <h2 class="h6 mb-2">GSTR-3B Table 3.1 (Intra-State vs Inter-State) &amp; Net Tax Payable</h2>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="GSTR-3B summary">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Supply Regime</th>
+          <th class="num-col">Invoices</th>
+          <th class="num-col">Taxable</th>
+          <th class="num-col">CGST</th>
+          <th class="num-col">SGST</th>
+          <th class="num-col">IGST</th>
+          <th class="num-col">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in data.gstr3b_sections %}
+        <tr>
+          <td>{{ s.section }}</td>
+          <td class="num-col">{{ s.count }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.taxable) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.cgst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.sgst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.igst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(s.total) }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="table-primary fw-bold">
+          <td>Net Outward Tax Liability</td>
+          <td class="num-col">-</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.net.taxable) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.net.cgst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.net.sgst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.net.igst) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.net.total_tax) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="erp-card p-3">
+  <h2 class="h6 mb-2">HSN-Wise Summary (GSTR-1 Table 12)</h2>
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr><th>HSN</th><th class="num-col">GST %</th><th class="num-col">Total Qty</th><th class="num-col">Taxable</th><th class="num-col">Total Tax</th><th class="num-col">Total Value</th></tr>
+    </thead>
+    <tbody>
+      {% for h in data.hsn_summary %}
+      <tr>
+        <td><code>{{ h.hsn_code }}</code></td>
+        <td class="num-col">{{ h.gst_rate }}%</td>
+        <td class="num-col">{{ "%.0f"|format(h.qty) }}</td>
+        <td class="num-col">&#8377;{{ "%.2f"|format(h.taxable) }}</td>
+        <td class="num-col">&#8377;{{ "%.2f"|format(h.cgst + h.sgst + h.igst) }}</td>
+        <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(h.total) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

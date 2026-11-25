@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Sales Order Queue{% endblock %}
+{% block page_heading %}Sales Orders &amp; Verification Queue{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  {% for st, label in [('', 'All'), ('submitted', 'Submitted'), ('approved', 'Approved'), ('invoiced', 'Invoiced'), ('dispatched', 'Dispatched'), ('rejected', 'Rejected')] %}
+  <a href="{{ url_for('sales.order_queue', status=st) }}" class="btn btn-sm {% if status == st %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+<div class="erp-card p-3">
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Sales orders queue">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Date</th>
+          <th>Customer (State)</th>
+          <th>Salesman</th>
+          <th class="num-col">Total</th>
+          <th>Stock Check</th>
+          <th>Status</th>
+          <th>Open</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in orders %}
+        <tr>
+          <td><strong>{{ o.order_no }}</strong></td>
+          <td>{{ o.order_date }}</td>
+          <td>{{ o.customer.name }} <div class="small text-muted">{{ o.customer.state }}</div></td>
+          <td>{{ o.salesman.full_name }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(o.total_amount) }}</td>
+          <td>
+            {% if o.status in ['dispatched', 'rejected', 'cancelled'] %}
+              <span class="text-muted small">-</span>
+            {% elif stock_flags[o.id] %}
+              <span class="badge text-bg-success">Stock OK</span>
+            {% else %}
+              <span class="badge text-bg-danger">Insufficient Stock</span>
+            {% endif %}
+          </td>
+          <td><span class="status-pill status-{{ o.status }}">{{ o.status }}</span></td>
+          <td><a href="{{ url_for('sales.order_detail', order_id=o.id) }}" class="btn btn-sm btn-primary">Open</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-muted text-center py-4">No orders match this status.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

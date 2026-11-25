@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Customers{% endblock %}
+{% block page_heading %}Retailer &amp; Distributor Master{% endblock %}
+{% block content %}
+<div class="row g-4">
+  {% if current_user.has_role('admin') %}
+  <div class="col-lg-4">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Add Customer</h2>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2 mb-2">
+          <div class="col-5">
+            <label class="form-label small fw-semibold" for="c_code">Code</label>
+            <input id="c_code" name="code" class="form-control" placeholder="CUST-04" required>
+          </div>
+          <div class="col-7">
+            <label class="form-label small fw-semibold" for="c_type">Type</label>
+            <select id="c_type" name="customer_type" class="form-select">
+              <option value="retailer">Retailer</option>
+              <option value="distributor">Distributor</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="c_name">Business Name</label>
+          <input id="c_name" name="name" class="form-control" required>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="c_gstin">GSTIN</label>
+            <input id="c_gstin" name="gstin" class="form-control" placeholder="33...">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold" for="c_phone">Phone</label>
+            <input id="c_phone" name="phone" class="form-control">
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold" for="c_addr">Address &amp; City</label>
+          <input id="c_addr" name="address" class="form-control mb-1" placeholder="Street address">
+          <input name="city" class="form-control" placeholder="City">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-7">
+            <label class="form-label small fw-semibold" for="c_state">State</label>
+            <input id="c_state" name="state" class="form-control" value="Tamil Nadu" required>
+          </div>
+          <div class="col-5">
+            <label class="form-label small fw-semibold" for="c_scode">State Code</label>
+            <input id="c_scode" name="state_code" class="form-control" value="33" required>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="c_sman">Assigned Salesman</label>
+          <select id="c_sman" name="assigned_salesman_id" class="form-select">
+            <option value="">-- Any --</option>
+            {% for s in salesmen %}
+            <option value="{{ s.id }}">{{ s.full_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="btn btn-primary w-100" type="submit">Save Customer</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="{% if current_user.has_role('admin') %}col-lg-8{% else %}col-12{% endif %}">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Customer Directory</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Customers list">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Name</th>
+              <th>Type</th>
+              <th>State (Code)</th>
+              <th>Tax Regime</th>
+              <th>GSTIN</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in customers %}
+            <tr>
+              <td><code>{{ c.code }}</code></td>
+              <td><strong>{{ c.name }}</strong><div class="small text-muted">{{ c.city }}</div></td>
+              <td>{{ c.customer_type.title() }}</td>
+              <td>{{ c.state }} ({{ c.state_code }})</td>
+              <td>
+                {% if c.state|lower == factory_state|lower %}
+                  <span class="badge text-bg-info">Intra-State (CGST+SGST)</span>
+                {% else %}
+                  <span class="badge text-bg-warning">Inter-State (IGST)</span>
+                {% endif %}
+              </td>
+              <td><code>{{ c.gstin or 'Unregistered' }}</code></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

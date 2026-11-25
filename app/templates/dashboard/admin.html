@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}Admin Workbench{% endblock %}
+{% block page_heading %}Factory Admin &amp; Billing Workbench{% endblock %}
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="erp-card kpi-card kpi-amber p-3">
+      <div class="kpi-label">Orders to Verify</div>
+      <div class="kpi-value">{{ submitted_orders|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="erp-card kpi-card p-3">
+      <div class="kpi-label">Ready to Invoice</div>
+      <div class="kpi-value">{{ approved_orders|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="erp-card kpi-card kpi-green p-3">
+      <div class="kpi-label">Awaiting Dispatch</div>
+      <div class="kpi-value">{{ pending_dispatch|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="erp-card kpi-card kpi-red p-3">
+      <div class="kpi-label">Open Invoices</div>
+      <div class="kpi-value">{{ open_invoices|length }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-4">
+  <a href="{{ url_for('purchases.new_purchase') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> Record RM Purchase</a>
+  <a href="{{ url_for('sales.order_queue') }}" class="btn btn-outline-primary"><i class="bi bi-inboxes me-1"></i> Verify Sales Orders</a>
+  <a href="{{ url_for('billing.payments') }}" class="btn btn-outline-success"><i class="bi bi-cash-coin me-1"></i> Record Payment</a>
+  <a href="{{ url_for('production.new_run') }}" class="btn btn-outline-secondary"><i class="bi bi-gear me-1"></i> Start Production Run</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Incoming Sales Orders (Verification Queue)</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Submitted orders">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Customer</th>
+              <th>Salesman</th>
+              <th class="num-col">Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in submitted_orders %}
+            <tr>
+              <td><strong>{{ o.order_no }}</strong><div class="small text-muted">{{ o.order_date }}</div></td>
+              <td>{{ o.customer.name }}<div class="small text-muted">{{ o.customer.state }}</div></td>
+              <td>{{ o.salesman.full_name }}</td>
+              <td class="num-col">&#8377;{{ "%.2f"|format(o.total_amount) }}</td>
+              <td><a href="{{ url_for('sales.order_detail', order_id=o.id) }}" class="btn btn-sm btn-primary">Verify</a></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-muted text-center py-3">No pending orders waiting for verification.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Awaiting Dispatch / Open Receivables</h2>
+      <ul class="list-group list-group-flush">
+        {% for o in pending_dispatch %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <strong>{{ o.invoice.invoice_no }}</strong> — {{ o.customer.name }}
+            <div class="small text-muted">Order {{ o.order_no }}</div>
+          </div>
+          <a href="{{ url_for('billing.invoice_detail', invoice_id=o.invoice.id) }}" class="btn btn-sm btn-warning">Dispatch</a>
+        </li>
+        {% endfor %}
+        {% for inv in open_invoices %}
+        <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+          <div>
+            <strong>{{ inv.invoice_no }}</strong> — {{ inv.customer.name }}
+            <div class="small text-danger">Due: &#8377;{{ "%.2f"|format(inv.outstanding_amount) }}</div>
+          </div>
+          <a href="{{ url_for('billing.invoice_detail', invoice_id=inv.id) }}" class="btn btn-sm btn-outline-success">Collect</a>
+        </li>
+        {% endfor %}
+        {% if not pending_dispatch and not open_invoices %}
+        <li class="list-group-item px-0 text-muted text-center">All invoiced orders dispatched &amp; settled.</li>
+        {% endif %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

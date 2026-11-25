@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}My Orders &amp; Sales{% endblock %}
+{% block page_heading %}My Field Orders &amp; Customer-Wise Sales{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <a href="{{ url_for('sales.mobile_order') }}" class="btn btn-primary"><i class="bi bi-plus-circle me-1"></i> New Mobile Order</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">Submitted Orders &amp; Live Status</h2>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="My orders">
+        <table class="table table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Date</th>
+              <th>Customer</th>
+              <th class="num-col">Total (&#8377;)</th>
+              <th>Status</th>
+              <th>Invoice</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for o in orders %}
+            <tr>
+              <td><a href="{{ url_for('sales.order_detail', order_id=o.id) }}"><strong>{{ o.order_no }}</strong></a></td>
+              <td>{{ o.order_date }}</td>
+              <td>{{ o.customer.name }}</td>
+              <td class="num-col">&#8377;{{ "%.2f"|format(o.total_amount) }}</td>
+              <td><span class="status-pill status-{{ o.status }}">{{ o.status }}</span></td>
+              <td>
+                {% if o.invoice %}
+                  <a href="{{ url_for('billing.invoice_detail', invoice_id=o.invoice.id) }}">{{ o.invoice.invoice_no }}</a>
+                {% else %}-{% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-muted text-center py-4">No orders placed yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="erp-card p-3">
+      <h2 class="h6 mb-3">My Customer-Wise Sales</h2>
+      <ul class="list-group list-group-flush">
+        {% for cname, total in customer_totals.items() %}
+        <li class="list-group-item px-0 d-flex justify-content-between">
+          <span>{{ cname }}</span>
+          <strong>&#8377;{{ "%.2f"|format(total) }}</strong>
+        </li>
+        {% else %}
+        <li class="list-group-item px-0 text-muted">No active sales totals yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

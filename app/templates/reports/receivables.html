@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Receivables &amp; Ageing{% endblock %}
+{% block page_heading %}Customer Outstanding Receivables &amp; Ageing (As of {{ as_of_date }}){% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a href="{{ url_for('reports.receivables_report', as_of_date=as_of_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
+  <a href="{{ url_for('reports.receivables_report', as_of_date=as_of_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
+  <a href="{{ url_for('reports.receivables_report', as_of_date=as_of_date, export='pdf') }}" class="btn btn-sm btn-outline-danger">Export PDF</a>
+</div>
+
+<div class="erp-card p-3 mb-3">
+  <h2 class="h6 mb-2">Customer-Wise Outstanding &amp; Ageing Buckets</h2>
+  <div class="table-wrapper" tabindex="0" role="region" aria-label="Receivables ageing">
+    <table class="table table-sm align-middle">
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>State</th>
+          <th class="num-col">0-30 Days</th>
+          <th class="num-col">31-60 Days</th>
+          <th class="num-col">61-90 Days</th>
+          <th class="num-col">90+ Days</th>
+          <th class="num-col">Total Outstanding</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in data.customers %}
+        <tr>
+          <td><strong>{{ c.customer.name }}</strong></td>
+          <td>{{ c.customer.state }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(c.b0_30) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(c.b31_60) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(c.b61_90) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(c.b90_plus) }}</td>
+          <td class="num-col fw-bold text-danger">&#8377;{{ "%.2f"|format(c.total) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-muted text-center py-3">Zero outstanding receivables.</td></tr>
+        {% endfor %}
+        <tr class="table-light fw-bold">
+          <td colspan="2">Total</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.totals.b0_30) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.totals.b31_60) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.totals.b61_90) }}</td>
+          <td class="num-col">&#8377;{{ "%.2f"|format(data.totals.b90_plus) }}</td>
+          <td class="num-col text-danger">&#8377;{{ "%.2f"|format(data.totals.total) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

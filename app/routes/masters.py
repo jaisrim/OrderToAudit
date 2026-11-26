@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -33,56 +33,60 @@ def products():
             abort(403)
 
         action = request.form.get("action", "create")
-        if action == "update_price":
-            prod = db.session.get(Product, request.form.get("product_id", type=int))
-            if prod:
-                old_price = prod.selling_price
-                prod.selling_price = round_money(request.form.get("selling_price", prod.selling_price))
-                prod.gst_rate = round_money(request.form.get("gst_rate", prod.gst_rate))
-                record_audit(
-                    "UPDATE",
-                    "Product",
-                    prod.id,
-                    prod.sku,
-                    f"Updated {prod.name} price ₹{old_price} -> ₹{prod.selling_price}, GST {prod.gst_rate}%",
+        try:
+            if action == "update_price":
+                prod = db.session.get(Product, request.form.get("product_id", type=int))
+                if prod:
+                    old_price = prod.selling_price
+                    prod.selling_price = round_money(request.form.get("selling_price", prod.selling_price))
+                    prod.gst_rate = round_money(request.form.get("gst_rate", prod.gst_rate))
+                    record_audit(
+                        "UPDATE",
+                        "Product",
+                        prod.id,
+                        prod.sku,
+                        f"Updated {prod.name} price ₹{old_price} -> ₹{prod.selling_price}, GST {prod.gst_rate}%",
+                    )
+                    db.session.commit()
+                    flash(f"Updated pricing for {prod.name}.", "success")
+                return redirect(url_for("masters.products"))
+
+            sku = request.form.get("sku", "").strip().upper()
+            name = request.form.get("name", "").strip()
+            category = request.form.get("category", "Murukku").strip()
+            hsn_code = request.form.get("hsn_code", "21069099").strip()
+            pack_weight_grams = round_money(request.form.get("pack_weight_grams", "200"))
+            packets_per_carton = request.form.get("packets_per_carton", 20, type=int) or 20
+            selling_price = round_money(request.form.get("selling_price", "0"))
+            gst_rate = round_money(request.form.get("gst_rate", "5"))
+            reorder_level = round_qty(request.form.get("reorder_level", "50"))
+
+            if not sku or not name or selling_price <= Decimal("0"):
+                flash("SKU, product name, and positive selling price are required.", "danger")
+            elif Product.query.filter_by(sku=sku).first():
+                flash(f"Product SKU '{sku}' already exists.", "danger")
+            else:
+                p = Product(
+                    sku=sku,
+                    name=name,
+                    category=category,
+                    hsn_code=hsn_code,
+                    pack_weight_grams=pack_weight_grams,
+                    packets_per_carton=packets_per_carton,
+                    selling_price=selling_price,
+                    gst_rate=gst_rate,
+                    reorder_level=reorder_level,
                 )
+                db.session.add(p)
+                db.session.flush()
+                get_or_create_balance("product", p.id)
+                record_audit("CREATE", "Product", p.id, p.sku, f"Created product {p.name}")
                 db.session.commit()
-                flash(f"Updated pricing for {prod.name}.", "success")
-            return redirect(url_for("masters.products"))
-
-        sku = request.form.get("sku", "").strip().upper()
-        name = request.form.get("name", "").strip()
-        category = request.form.get("category", "Murukku").strip()
-        hsn_code = request.form.get("hsn_code", "21069099").strip()
-        pack_weight_grams = round_money(request.form.get("pack_weight_grams", "200"))
-        packets_per_carton = request.form.get("packets_per_carton", 20, type=int)
-        selling_price = round_money(request.form.get("selling_price", "0"))
-        gst_rate = round_money(request.form.get("gst_rate", "5"))
-        reorder_level = round_qty(request.form.get("reorder_level", "50"))
-
-        if not sku or not name or selling_price <= Decimal("0"):
-            flash("SKU, product name, and positive selling price are required.", "danger")
-        elif Product.query.filter_by(sku=sku).first():
-            flash(f"Product SKU '{sku}' already exists.", "danger")
-        else:
-            p = Product(
-                sku=sku,
-                name=name,
-                category=category,
-                hsn_code=hsn_code,
-                pack_weight_grams=pack_weight_grams,
-                packets_per_carton=packets_per_carton,
-                selling_price=selling_price,
-                gst_rate=gst_rate,
-                reorder_level=reorder_level,
-            )
-            db.session.add(p)
-            db.session.flush()
-            get_or_create_balance("product", p.id)
-            record_audit("CREATE", "Product", p.id, p.sku, f"Created product {p.name}")
-            db.session.commit()
-            flash(f"Product '{name}' added.", "success")
-            return redirect(url_for("masters.products"))
+                flash(f"Product '{name}' added.", "success")
+                return redirect(url_for("masters.products"))
+        except (ValueError, InvalidOperation) as exc:
+            db.session.rollback()
+            flash(f"Invalid numeric input: {exc}", "danger")
 
     all_products = Product.query.order_by(Product.category, Product.name).all()
     stock_map = {p.id: get_current_qty("product", p.id) for p in all_products}

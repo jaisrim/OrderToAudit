@@ -14,16 +14,15 @@ def next_doc_number(model_cls, field_name: str, prefix: str, ref_date: date | No
     fy = get_financial_year(ref_date)
     like_prefix = f"{prefix}/{fy}/"
     col = getattr(model_cls, field_name)
-    latest = (
-        model_cls.query.filter(col.like(f"{like_prefix}%"))
-        .order_by(model_cls.id.desc())
-        .first()
+    existing_vals = (
+        model_cls.query.with_entities(col).filter(col.like(f"{like_prefix}%")).all()
     )
-    seq = 1
-    if latest:
-        val = getattr(latest, field_name)
+    max_seq = 0
+    for (val,) in existing_vals:
         try:
-            seq = int(val.rsplit("/", 1)[-1]) + 1
+            num = int(str(val).rsplit("/", 1)[-1])
+            if num > max_seq:
+                max_seq = num
         except (ValueError, IndexError):
-            seq = model_cls.query.count() + 1
-    return f"{like_prefix}{seq:04d}"
+            continue
+    return f"{like_prefix}{max_seq + 1:04d}"

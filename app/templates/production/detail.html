@@ -36,6 +36,7 @@
       <div class="kpi-label">Cost Per Packet</div>
       <div class="kpi-value">{% if run.status == 'completed' and run.actual_good_qty > 0 %}&#8377;{{ "%.2f"|format(run.cost_per_packet) }}{% else %}-{% endif %}</div>
       {% if run.status == 'completed' and run.actual_good_qty > 0 %}
+      <div class="small text-muted">Exact: &#8377;{{ "%.4f"|format(run.cost_per_packet) }}/pkt</div>
       <div class="small text-success">Sell: &#8377;{{ "%.2f"|format(run.product.selling_price) }} | Margin: &#8377;{{ "%.2f"|format(run.product.selling_price - run.cost_per_packet) }}</div>
       {% endif %}
     </div>
@@ -121,6 +122,14 @@
     </div>
     {% endif %}
   </form>
+  {% if run.status == 'in_progress' and current_user.has_role('production', 'admin') %}
+  <form method="post" class="mt-2 d-flex justify-content-end gap-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="cancel">
+    <input name="reason" class="form-control form-control-sm" style="max-width: 260px;" placeholder="Optional reason to cancel run...">
+    <button type="submit" class="btn btn-sm btn-outline-danger">Cancel In-Progress Run</button>
+  </form>
+  {% endif %}
 </div>
 
 <!-- Overheads Section (Labour, Gas/Power) -->

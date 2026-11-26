@@ -323,3 +323,27 @@ def recalculate_run_costing(run: ProductionRun) -> None:
         # Update StockBalance avg_unit_cost for the finished product as latest run cost
         fg_bal = get_or_create_balance("product", run.product_id)
         fg_bal.avg_unit_cost = run.cost_per_packet
+
+
+def cancel_production_run(run_id: int, reason: str = "", user=None) -> ProductionRun:
+    """Cancel an uncompleted (in_progress) production run safely."""
+    run = db.session.get(ProductionRun, run_id)
+    if not run:
+        raise ValueError("Production run not found.")
+    if run.status != "in_progress":
+        raise ValueError(f"Only in-progress runs can be cancelled (current: {run.status}).")
+
+    run.status = "cancelled"
+    if reason and reason.strip():
+        run.notes = f"{run.notes} [Cancelled: {reason.strip()}]".strip()
+
+    record_audit(
+        action="CANCEL",
+        entity_type="ProductionRun",
+        entity_id=run.id,
+        entity_ref=run.run_no,
+        details=f"Cancelled production run {run.run_no}: {reason or 'Cancelled on floor'}",
+        user=user,
+    )
+    db.session.commit()
+    return run

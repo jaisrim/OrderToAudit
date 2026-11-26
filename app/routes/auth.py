@@ -1,5 +1,6 @@
 from flask import Blueprint, flash, redirect, render_template, request, session, url_for
 from flask_login import current_user, login_required, login_user, logout_user
+from sqlalchemy import func
 
 from app.decorators import roles_required
 from app.extensions import db
@@ -15,9 +16,11 @@ def login():
         return redirect(url_for("dashboard.home"))
 
     if request.method == "POST":
-        username = request.form.get("username", "").strip()
+        identifier = request.form.get("username", "").strip()
         password = request.form.get("password", "")
-        user = User.query.filter_by(username=username).first()
+        user = User.query.filter(
+            (User.username == identifier) | (func.lower(User.email) == identifier.lower())
+        ).first()
 
         if user and user.is_active and user.check_password(password):
             login_user(user)
@@ -80,6 +83,25 @@ def manage_users():
                 flash(f"Updated status for {u.username}.", "success")
             return redirect(url_for("auth.manage_users"))
 
+        if action == "reset_password":
+            uid = request.form.get("user_id", type=int)
+            new_pwd = request.form.get("new_password", "")
+            u = db.session.get(User, uid) if uid else None
+            if not u or len(new_pwd) < 6:
+                flash("Select a valid user and provide a password of at least 6 characters.", "danger")
+            else:
+                u.set_password(new_pwd)
+                record_audit(
+                    action="UPDATE",
+                    entity_type="User",
+                    entity_id=u.id,
+                    entity_ref=u.username,
+                    details=f"Password reset by admin for {u.username}",
+                )
+                db.session.commit()
+                flash(f"Password updated for '{u.username}'.", "success")
+            return redirect(url_for("auth.manage_users"))
+
         username = request.form.get("username", "").strip()
         full_name = request.form.get("full_name", "").strip()
         email = request.form.get("email", "").strip() or None
@@ -90,6 +112,8 @@ def manage_users():
             flash("Provide username, full name, role, and password (min 6 chars).", "danger")
         elif User.query.filter_by(username=username).first():
             flash(f"Username '{username}' already exists.", "danger")
+        elif email and User.query.filter(func.lower(User.email) == email.lower()).first():
+            flash(f"Email '{email}' is already registered to another user.", "danger")
         else:
             u = User(username=username, full_name=full_name, email=email, role_id=role_id)
             u.set_password(password)

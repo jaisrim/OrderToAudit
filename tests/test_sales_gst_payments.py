@@ -84,3 +84,50 @@ def test_interstate_igst_and_credit_note_cancellation(client, app):
     assert client.get("/reports/sales?export=xlsx").status_code == 200
     assert client.get("/reports/sales?export=pdf").status_code == 200
     assert client.get("/reports/sales?export=tally").status_code == 200
+
+
+def test_carton_unit_order_and_offline_sync_rollback_isolation(client, app):
+    login_as(client, "salesman_a")
+    with app.app_context():
+        cust = Customer.query.filter_by(code="CUST-RET-A").first()
+        mrk = Product.query.filter_by(sku="MRK-200G").first()
+        cid, pid = cust.id, mrk.id
+
+    # Place order via mobile form in cartons (2 cartons * 20 pkts/carton = 40 packets)
+    r = client.post(
+        "/sales/mobile",
+        data={
+            "customer_id": cid,
+            "product_id[]": [str(pid)],
+            "quantity[]": ["2"],
+            "unit[]": ["carton"],
+        },
+        follow_redirects=True,
+    )
+    assert r.status_code == 200
+    with app.app_context():
+        order = SalesOrder.query.order_by(SalesOrder.id.desc()).first()
+        assert order.items[0].quantity == Decimal("40.000")
+        assert order.total_amount == Decimal("2100.00")
+
+    # Offline batch with 1 failing entry must roll back cleanly so next valid entry still succeeds
+    sync_resp = client.post(
+        "/sales/api/sync",
+        json={
+            "orders": [
+                {
+                    "client_offline_id": "bad-off-1",
+                    "customer_id": 99999,
+                    "items": [{"product_id": pid, "quantity": 5}],
+                },
+                {
+                    "client_offline_id": "good-off-2",
+                    "customer_id": cid,
+                    "items": [{"product_id": pid, "quantity": 1, "unit": "carton"}],
+                },
+            ]
+        },
+    ).get_json()
+    assert len(sync_resp["errors"]) == 1
+    assert len(sync_resp["synced"]) == 1
+    assert sync_resp["synced"][0]["created"] is True

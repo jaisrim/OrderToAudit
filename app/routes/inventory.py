@@ -98,18 +98,21 @@ def adjust():
         target = request.form.get("target", "")
         qty_delta = request.form.get("qty_delta", "0")
         reason = request.form.get("reason", "").strip()
-        if not target or not reason:
-            flash("Item and adjustment reason are required.", "danger")
+        if not target or not reason or "_" not in target:
+            flash("Valid item and adjustment reason are required.", "danger")
             return redirect(url_for("inventory.adjust"))
 
-        kind, item_id = target.split("_", 1)
-        item_type = "raw_material" if kind == "rm" else "product"
-        bal = get_or_create_balance(item_type, int(item_id))
+        kind, item_id_str = target.split("_", 1)
+        if kind not in ("rm", "fg") or not item_id_str.isdigit():
+            flash("Invalid stock item selection.", "danger")
+            return redirect(url_for("inventory.adjust"))
 
+        item_type = "raw_material" if kind == "rm" else "product"
         try:
+            bal = get_or_create_balance(item_type, int(item_id_str))
             mv = record_movement(
                 item_type=item_type,
-                item_id=int(item_id),
+                item_id=int(item_id_str),
                 movement_type="ADJUSTMENT",
                 qty_delta=qty_delta,
                 unit=bal.unit,

@@ -46,11 +46,15 @@ def create_app(config_class=Config) -> Flask:
 
     @app.context_processor
     def inject_factory_context():
+        from app.services.billing import is_customer_inter_state
+
         return {
             "factory_name": app.config.get("FACTORY_NAME", ""),
             "factory_state": app.config.get("FACTORY_STATE", "Tamil Nadu"),
+            "factory_state_code": app.config.get("FACTORY_STATE_CODE", "33"),
             "factory_gstin": app.config.get("FACTORY_GSTIN", ""),
             "variance_tolerance_pct": app.config.get("VARIANCE_TOLERANCE_PCT", 3.0),
+            "is_inter_state_customer": is_customer_inter_state,
         }
 
     @app.errorhandler(403)

@@ -70,6 +70,26 @@
   </div>
 
   <div class="col-lg-5">
+    {% if low_stock.raw_materials or low_stock.finished_goods %}
+    <div class="erp-card p-3 mb-3 border-warning">
+      <h2 class="h6 mb-2 text-warning"><i class="bi bi-exclamation-triangle-fill me-1"></i> Reorder &amp; Low-Stock Alerts</h2>
+      <ul class="list-group list-group-flush small">
+        {% for r in low_stock.raw_materials %}
+        <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+          <span>{{ r.name }} ({{ r.code }})</span>
+          <span class="text-danger fw-semibold">{{ r.current_qty }} / &le; {{ r.reorder_level }} {{ r.unit }}</span>
+        </li>
+        {% endfor %}
+        {% for f in low_stock.finished_goods %}
+        <li class="list-group-item px-0 py-1 d-flex justify-content-between">
+          <span>{{ f.name }} ({{ f.sku }})</span>
+          <span class="text-danger fw-semibold">{{ f.current_qty }} / &le; {{ f.reorder_level }} {{ f.unit }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
     <div class="erp-card p-3">
       <h2 class="h6 mb-3">Awaiting Dispatch / Open Receivables</h2>
       <ul class="list-group list-group-flush">

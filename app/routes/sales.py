@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal, InvalidOperation
 
 from flask import Blueprint, abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
@@ -32,13 +33,25 @@ def mobile_order():
         offline_id = request.form.get("client_offline_id", "").strip() or None
         prod_ids = request.form.getlist("product_id[]")
         qtys = request.form.getlist("quantity[]")
-
-        items_data = []
-        for pid, qty in zip(prod_ids, qtys):
-            if pid and qty and float(qty) > 0:
-                items_data.append({"product_id": int(pid), "quantity": qty})
+        units = request.form.getlist("unit[]")
 
         try:
+            items_data = []
+            for idx, (pid, qty) in enumerate(zip(prod_ids, qtys)):
+                if pid and qty:
+                    try:
+                        qty_dec = Decimal(str(qty))
+                    except InvalidOperation:
+                        raise ValueError("Invalid quantity entered.")
+                    if qty_dec > Decimal("0"):
+                        items_data.append(
+                            {
+                                "product_id": int(pid),
+                                "quantity": qty_dec,
+                                "unit": units[idx] if idx < len(units) and units[idx] else "packet",
+                            }
+                        )
+
             order, _ = create_sales_order(
                 customer_id=customer_id,
                 salesman_id=current_user.id,
@@ -56,6 +69,7 @@ def mobile_order():
                 return redirect(url_for("sales.my_orders"))
             return redirect(url_for("sales.order_detail", order_id=order.id))
         except Exception as exc:
+            db.session.rollback()
             flash(str(exc), "danger")
 
     return render_template(
@@ -95,6 +109,7 @@ def sync_offline_orders():
                 }
             )
         except Exception as exc:
+            db.session.rollback()
             errors.append({"client_offline_id": entry.get("client_offline_id"), "error": str(exc)})
 
     return jsonify({"synced": synced, "errors": errors})
@@ -109,11 +124,11 @@ def my_orders():
         .order_by(SalesOrder.order_date.desc(), SalesOrder.id.desc())
         .all()
     )
-    customer_totals = {}
+    customer_totals: dict[str, Decimal] = {}
     for o in orders:
         if o.status != "rejected" and o.status != "cancelled":
             cname = o.customer.name
-            customer_totals[cname] = customer_totals.get(cname, 0) + o.total_amount
+            customer_totals[cname] = customer_totals.get(cname, Decimal("0.00")) + o.total_amount
     return render_template("sales/my_orders.html", orders=orders, customer_totals=customer_totals)
 
 
@@ -181,6 +196,7 @@ def order_detail(order_id: int):
                         "success",
                     )
         except Exception as exc:
+            db.session.rollback()
             flash(str(exc), "danger")
         return redirect(url_for("sales.order_detail", order_id=order.id))
 

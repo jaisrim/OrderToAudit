@@ -37,8 +37,6 @@ def invoices():
 def invoice_detail(invoice_id: int):
     invoice = db.get_or_404(Invoice, invoice_id)
     if current_user.has_role("salesman") and invoice.sales_order.salesman_id != current_user.id:
-        from flask import abort
-
         abort(403)
 
     if request.method == "POST":
@@ -48,26 +46,24 @@ def invoice_detail(invoice_id: int):
         action = request.form.get("action", "")
         try:
             if action == "dispatch":
+                d_str = request.form.get("dispatch_date", "") or date.today().isoformat()
                 dsp = record_dispatch(
                     invoice.id,
                     current_user,
-                    dispatch_date=date.fromisoformat(
-                        request.form.get("dispatch_date", date.today().isoformat())
-                    ),
+                    dispatch_date=date.fromisoformat(d_str),
                     vehicle_no=request.form.get("vehicle_no", ""),
                     driver_name=request.form.get("driver_name", ""),
                     notes=request.form.get("notes", ""),
                 )
                 flash(f"Dispatched {invoice.invoice_no} ({dsp.dispatch_no}). Stock updated!", "success")
             elif action == "payment":
+                p_str = request.form.get("payment_date", "") or date.today().isoformat()
                 pay = record_payment(
                     invoice_id=invoice.id,
                     amount=request.form.get("amount", "0"),
                     payment_mode=request.form.get("payment_mode", "upi"),
                     admin_user=current_user,
-                    payment_date=date.fromisoformat(
-                        request.form.get("payment_date", date.today().isoformat())
-                    ),
+                    payment_date=date.fromisoformat(p_str),
                     reference_no=request.form.get("reference_no", ""),
                     notes=request.form.get("notes", ""),
                 )
@@ -86,6 +82,7 @@ def invoice_detail(invoice_id: int):
                     "warning",
                 )
         except Exception as exc:
+            db.session.rollback()
             flash(str(exc), "danger")
 
         return redirect(url_for("billing.invoice_detail", invoice_id=invoice.id))
@@ -96,10 +93,14 @@ def invoice_detail(invoice_id: int):
         f"Balance Due: Rs. {invoice.outstanding_amount}"
     )
     whatsapp_url = f"https://wa.me/?text={quote(share_msg)}"
+    mailto_subject = quote(f"Tax Invoice {invoice.invoice_no} — {current_app.config['FACTORY_NAME']}")
+    mailto_body = quote(share_msg)
+    mailto_url = f"mailto:{invoice.customer.email or ''}?subject={mailto_subject}&body={mailto_body}"
     return render_template(
         "billing/invoice_detail.html",
         invoice=invoice,
         whatsapp_url=whatsapp_url,
+        mailto_url=mailto_url,
         today=date.today().isoformat(),
     )
 
@@ -110,8 +111,6 @@ def invoice_detail(invoice_id: int):
 def invoice_pdf(invoice_id: int):
     invoice = db.get_or_404(Invoice, invoice_id)
     if current_user.has_role("salesman") and invoice.sales_order.salesman_id != current_user.id:
-        from flask import abort
-
         abort(403)
 
     pdf_bytes = build_invoice_pdf(invoice, current_app.config)
@@ -131,20 +130,20 @@ def payments():
         if not current_user.has_role("admin"):
             abort(403)
         try:
+            p_str = request.form.get("payment_date", "") or date.today().isoformat()
             pay = record_payment(
                 invoice_id=request.form.get("invoice_id", type=int),
                 amount=request.form.get("amount", "0"),
                 payment_mode=request.form.get("payment_mode", "upi"),
                 admin_user=current_user,
-                payment_date=date.fromisoformat(
-                    request.form.get("payment_date", date.today().isoformat())
-                ),
+                payment_date=date.fromisoformat(p_str),
                 reference_no=request.form.get("reference_no", ""),
                 notes=request.form.get("notes", ""),
             )
             flash(f"Payment {pay.payment_no} (₹{pay.amount}) recorded!", "success")
             return redirect(url_for("billing.payments"))
         except Exception as exc:
+            db.session.rollback()
             flash(str(exc), "danger")
 
     all_payments = Payment.query.order_by(Payment.payment_date.desc(), Payment.id.desc()).all()

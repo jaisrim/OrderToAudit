@@ -2,6 +2,14 @@
 {% block title %}Receivables &amp; Ageing{% endblock %}
 {% block page_heading %}Customer Outstanding Receivables &amp; Ageing (As of {{ as_of_date }}){% endblock %}
 {% block content %}
+<form method="get" class="erp-card p-2 px-3 mb-3 d-flex flex-wrap align-items-end gap-2">
+  <div>
+    <label class="form-label small fw-semibold mb-0" for="as_of_dt">As of Date</label>
+    <input id="as_of_dt" name="as_of_date" type="date" class="form-control form-control-sm" value="{{ as_of_date.isoformat() }}">
+  </div>
+  <button type="submit" class="btn btn-sm btn-primary">Update Ageing</button>
+</form>
+
 <div class="d-flex flex-wrap gap-2 mb-3">
   <a href="{{ url_for('reports.receivables_report', as_of_date=as_of_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
   <a href="{{ url_for('reports.receivables_report', as_of_date=as_of_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>

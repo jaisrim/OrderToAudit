@@ -2,6 +2,7 @@
 {% block title %}GST Summary{% endblock %}
 {% block page_heading %}GST Outward Supplies Summary (GSTR-1 / GSTR-3B){% endblock %}
 {% block content %}
+{% include "reports/_period_filter.html" %}
 <div class="d-flex flex-wrap gap-2 mb-3">
   <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
   <a href="{{ url_for('reports.gst_summary', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>
@@ -68,13 +69,13 @@
         </tr>
         {% endfor %}
         <tr class="table-primary fw-bold">
-          <td>Net Outward Tax Liability</td>
+          <td>Net Outward Taxable &amp; Tax Payable</td>
           <td class="num-col">-</td>
           <td class="num-col">&#8377;{{ "%.2f"|format(data.net.taxable) }}</td>
           <td class="num-col">&#8377;{{ "%.2f"|format(data.net.cgst) }}</td>
           <td class="num-col">&#8377;{{ "%.2f"|format(data.net.sgst) }}</td>
           <td class="num-col">&#8377;{{ "%.2f"|format(data.net.igst) }}</td>
-          <td class="num-col">&#8377;{{ "%.2f"|format(data.net.total_tax) }}</td>
+          <td class="num-col">Tax: &#8377;{{ "%.2f"|format(data.net.total_tax) }}</td>
         </tr>
       </tbody>
     </table>

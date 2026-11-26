@@ -38,7 +38,7 @@
           <td class="num-col">&#8377;{{ "%.2f"|format(r.material_cost) }}</td>
           <td class="num-col">&#8377;{{ "%.2f"|format(r.overhead_cost) }}</td>
           <td class="num-col fw-semibold">&#8377;{{ "%.2f"|format(r.total_cost) }}</td>
-          <td class="num-col fw-bold text-primary">&#8377;{{ "%.2f"|format(r.cost_per_packet) }}</td>
+          <td class="num-col fw-bold text-primary">&#8377;{{ "%.2f"|format(r.cost_per_packet) }} <div class="small text-muted fw-normal">(&#8377;{{ "%.4f"|format(r.cost_per_packet) }})</div></td>
           <td class="num-col">&#8377;{{ "%.2f"|format(r.product.selling_price) }}</td>
           <td class="num-col fw-bold {% if margin > 0 %}text-success{% else %}text-danger{% endif %}">&#8377;{{ "%.2f"|format(margin) }}</td>
         </tr>

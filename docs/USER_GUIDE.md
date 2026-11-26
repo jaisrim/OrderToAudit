@@ -1,18 +1,18 @@
 # User Guide by Role
 
 ## 1. Salesman (`salesman_a`, `salesman_b`)
-1. Sign in -> Opens **Mobile Field Order Entry** (`/sales/mobile`).
+1. Sign in (using username or email) -> Opens **Mobile Field Order Entry** (`/sales/mobile`).
 2. Select Customer (Retailer or Distributor). The system indicates whether CGST+SGST or IGST applies.
-3. Add Products and Quantities; live subtotal and GST are calculated immediately.
-4. **Offline Mode**: If network drops (or "Weak/Offline Test" toggle is enabled), submitting saves the order into `localStorage`. When connectivity returns, click **Sync Now** (or it auto-syncs on `online` event) with idempotent deduplication.
+3. Add Products, Units (`packet` or `carton`), and Quantities; live packet count, subtotal, and GST are calculated immediately. Use **Product Price List** in the sidebar to inspect live catalog prices and GST rates.
+4. **Offline Mode**: If network drops (or "Weak/Offline Test" toggle is enabled), submitting saves the order into `localStorage` and shows it in the Pending Offline Queue. When connectivity returns, orders auto-sync or can be pushed via **Sync Now** with idempotent deduplication.
 5. Check **My Orders & Sales** (`/sales/my-orders`) for real-time statuses (`submitted`, `approved`, `invoiced`, `dispatched`) and customer-wise totals.
 
 ## 2. Factory Admin (`admin`)
-1. **Workbench** (`/dashboard/admin`): View incoming submitted orders, approved orders ready for invoicing, and open receivables.
+1. **Workbench** (`/dashboard/admin`): View incoming submitted orders, approved orders ready for invoicing, open receivables, and low-stock reorder alerts.
 2. **Verify Orders** (`/sales/orders/<id>`): Review finished-goods stock coverage (shortages are highlighted in red and block approval), edit qty/price if required, **Approve** or **Reject** (with reason).
-3. **GST Billing & Dispatch** (`/billing/invoices/<id>`): Click **Generate GST Tax Invoice** (auto-computes CGST+SGST or IGST and FY invoice number), download **PDF**, share via **WhatsApp**, then **Record Dispatch** to deduct finished-goods stock.
+3. **GST Billing & Dispatch** (`/billing/invoices/<id>`): Click **Generate GST Tax Invoice** (auto-computes CGST+SGST or IGST and FY invoice number), download **PDF**, share via **WhatsApp** or **Email**, then **Record Dispatch** to deduct finished-goods stock.
 4. **Payments & Credit Notes**: Record partial/full payments (`UPI`, `NEFT`, `Cash`, `Cheque`) and cancel posted invoices only via **Credit Note**.
-5. **Masters & Purchases**: Manage Products, Customers, Suppliers, Raw Materials, BOMs (including Clone/Scale BOM to another pack size), and Purchases.
+5. **Masters & Purchases**: Manage Products, Customers, Suppliers, Raw Materials, BOMs (including Clone/Scale BOM to another pack size), Purchases, and User Accounts (create, enable/disable, reset password).
 
 ## 3. Production Supervisor (`supervisor`)
 1. **Floor Home** (`/dashboard/production`): Toggle **தமிழ் / English** in the top bar for bilingual floor labels.

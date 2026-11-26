@@ -49,6 +49,11 @@
         <a class="erp-nav-link" href="{{ url_for('sales.my_orders') }}" {% if request.endpoint == 'sales.my_orders' %}aria-current="page"{% endif %}>
           <i class="bi bi-bag-check" aria-hidden="true"></i> My Orders &amp; Sales
         </a>
+        {% if current_user.has_role('salesman') %}
+        <a class="erp-nav-link" href="{{ url_for('masters.products') }}" {% if request.endpoint == 'masters.products' %}aria-current="page"{% endif %}>
+          <i class="bi bi-tag" aria-hidden="true"></i> Product Price List
+        </a>
+        {% endif %}
         {% endif %}
 
         {% if current_user.has_role('admin', 'owner', 'accountant') %}
@@ -103,6 +108,8 @@
         <a class="erp-nav-link" href="{{ url_for('masters.customers') }}" {% if request.endpoint == 'masters.customers' %}aria-current="page"{% endif %}>
           <i class="bi bi-shop" aria-hidden="true"></i> Customers
         </a>
+        {% endif %}
+        {% if current_user.has_role('admin', 'owner', 'accountant', 'production') %}
         <a class="erp-nav-link" href="{{ url_for('masters.suppliers') }}" {% if request.endpoint == 'masters.suppliers' %}aria-current="page"{% endif %}>
           <i class="bi bi-building" aria-hidden="true"></i> Suppliers
         </a>

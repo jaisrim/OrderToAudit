@@ -1,0 +1,11 @@
+<form method="get" class="erp-card p-2 px-3 mb-3 d-flex flex-wrap align-items-end gap-2">
+  <div>
+    <label class="form-label small fw-semibold mb-0" for="pf_start">From</label>
+    <input id="pf_start" name="start_date" type="date" class="form-control form-control-sm" value="{{ start_date.isoformat() }}">
+  </div>
+  <div>
+    <label class="form-label small fw-semibold mb-0" for="pf_end">To</label>
+    <input id="pf_end" name="end_date" type="date" class="form-control form-control-sm" value="{{ end_date.isoformat() }}">
+  </div>
+  <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+</form>

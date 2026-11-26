@@ -14,9 +14,9 @@
         <form method="post" action="{{ url_for('auth.login') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="mb-3">
-            <label for="username" class="form-label fw-semibold">Username</label>
-            <input type="text" class="form-control" id="username" name="username" required autocomplete="username" data-error="username-err" placeholder="e.g. admin">
-            <div id="username-err" class="error-msg">Error: Enter your username.</div>
+            <label for="username" class="form-label fw-semibold">Username or Email</label>
+            <input type="text" class="form-control" id="username" name="username" required autocomplete="username" data-error="username-err" placeholder="e.g. admin or admin@srikaverisnacks.example">
+            <div id="username-err" class="error-msg">Error: Enter your username or email.</div>
           </div>
           <div class="mb-3">
             <label for="password" class="form-label fw-semibold">Password</label>

@@ -89,10 +89,10 @@
               <td>{{ c.customer_type.title() }}</td>
               <td>{{ c.state }} ({{ c.state_code }})</td>
               <td>
-                {% if c.state|lower == factory_state|lower %}
-                  <span class="badge text-bg-info">Intra-State (CGST+SGST)</span>
-                {% else %}
+                {% if is_inter_state_customer(c) %}
                   <span class="badge text-bg-warning">Inter-State (IGST)</span>
+                {% else %}
+                  <span class="badge text-bg-info">Intra-State (CGST+SGST)</span>
                 {% endif %}
               </td>
               <td><code>{{ c.gstin or 'Unregistered' }}</code></td>

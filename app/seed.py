@@ -185,6 +185,46 @@ def seed_benchmark_data(reset: bool = False) -> None:
                 BOMItem(bom_id=bom_mix.id, raw_material_id=rms[code].id, qty_per_batch=qty, unit=unit)
             )
 
+    if not BOM.query.filter_by(product_id=prods["CHP-200G"].id).first():
+        bom_chp = BOM(
+            product_id=prods["CHP-200G"].id,
+            version="v1.0",
+            name="Nendran Banana Chips 200g Standard Batch (150 pkts)",
+            expected_yield_packets=Decimal("150.000"),
+        )
+        db.session.add(bom_chp)
+        db.session.flush()
+        for code, qty, unit in [
+            ("RM-BANANA", Decimal("55.000"), "kg"),
+            ("RM-OIL", Decimal("14.000"), "litre"),
+            ("RM-SPICE", Decimal("1.000"), "kg"),
+            ("PKG-POUCH-200", Decimal("150.000"), "piece"),
+            ("PKG-CARTON", Decimal("8.000"), "piece"),
+        ]:
+            db.session.add(
+                BOMItem(bom_id=bom_chp.id, raw_material_id=rms[code].id, qty_per_batch=qty, unit=unit)
+            )
+
+    if not BOM.query.filter_by(product_id=prods["SWT-250G"].id).first():
+        bom_swt = BOM(
+            product_id=prods["SWT-250G"].id,
+            version="v1.0",
+            name="Mysore Pak 250g Standard Batch (160 boxes)",
+            expected_yield_packets=Decimal("160.000"),
+        )
+        db.session.add(bom_swt)
+        db.session.flush()
+        for code, qty, unit in [
+            ("RM-BESAN", Decimal("12.000"), "kg"),
+            ("RM-SUGAR", Decimal("20.000"), "kg"),
+            ("RM-OIL", Decimal("14.000"), "litre"),
+            ("PKG-POUCH-250", Decimal("160.000"), "piece"),
+            ("PKG-CARTON", Decimal("10.000"), "piece"),
+        ]:
+            db.session.add(
+                BOMItem(bom_id=bom_swt.id, raw_material_id=rms[code].id, qty_per_batch=qty, unit=unit)
+            )
+
     # 6. Customers
     cust_defs = [
         ("CUST-RET-A", "Retailer A", "retailer", "33AABCR1111A1Z1", "9842201001", "18 Gandhi Road", "Tiruchirappalli", "Tamil Nadu", "33", "salesman_a"),

@@ -74,7 +74,7 @@
             <td style="width: 110px;">
               <select name="issue_unit_{{ row.rm.id }}" class="form-select form-select-sm">
                 {% for u in row.units %}
-                <option value="{{ u }}" {% if u == row.rm.unit %}selected{% endif %}>{{ u }}</option>
+                <option value="{{ u }}" {% if u == row.unit %}selected{% endif %}>{{ u }}</option>
                 {% endfor %}
               </select>
             </td>

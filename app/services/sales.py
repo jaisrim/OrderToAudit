@@ -2,8 +2,6 @@ import math
 from datetime import date
 from decimal import Decimal
 
-from flask import current_app
-
 from app.extensions import db
 from app.models import (
     Customer,
@@ -16,8 +14,10 @@ from app.models import (
     utcnow,
 )
 from app.services.audit import record_audit
+from app.services.billing import is_customer_inter_state
 from app.services.sequences import next_doc_number
 from app.services.stock import InsufficientStockError, get_current_qty
+from app.services.units import convert_qty
 
 
 def create_sales_order(
@@ -65,7 +65,18 @@ def create_sales_order(
         product = db.session.get(Product, int(row["product_id"]))
         if not product:
             raise ValueError(f"Product #{row['product_id']} not found.")
-        qty = round_qty(row["quantity"])
+        qty_raw = to_decimal(row["quantity"])
+        if qty_raw <= Decimal("0"):
+            raise ValueError(f"Quantity for {product.name} must be positive.")
+
+        order_unit = row.get("unit") or product.unit
+        qty = convert_qty(
+            qty_raw,
+            order_unit,
+            product.unit,
+            packets_per_carton=product.packets_per_carton,
+            pack_weight_grams=product.pack_weight_grams,
+        )
         if qty <= Decimal("0"):
             raise ValueError(f"Quantity for {product.name} must be positive.")
 
@@ -108,13 +119,7 @@ def create_sales_order(
 
 def get_order_stock_summary(order: SalesOrder) -> dict:
     """Compute stock availability, shortages, and GST tax split preview for an order."""
-    factory_state = "Tamil Nadu"
-    try:
-        factory_state = current_app.config.get("FACTORY_STATE", "Tamil Nadu")
-    except RuntimeError:
-        pass
-
-    is_inter_state = order.customer.state.strip().lower() != factory_state.strip().lower()
+    is_inter_state = is_customer_inter_state(order.customer)
     lines = []
     all_sufficient = True
     cgst_total = Decimal("0.00")

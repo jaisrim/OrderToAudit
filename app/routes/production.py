@@ -8,6 +8,7 @@ from app.extensions import db
 from app.models import Product, ProductionRun
 from app.services.production import (
     add_run_expense,
+    cancel_production_run,
     complete_production_run,
     start_production_run,
 )
@@ -52,20 +53,20 @@ def new_run():
         product_id = request.form.get("product_id", type=int)
         batch_count = request.form.get("batch_count", "1")
         r_date_str = request.form.get("run_date", "")
-        r_date = date.fromisoformat(r_date_str) if r_date_str else date.today()
         batch_no = request.form.get("batch_no", "").strip() or None
         notes = request.form.get("notes", "")
 
-        prod = db.session.get(Product, product_id) if product_id else None
-        issued_overrides = {}
-        if prod and prod.active_bom:
-            for item in prod.active_bom.items:
-                q_str = request.form.get(f"issue_qty_{item.raw_material_id}")
-                u_str = request.form.get(f"issue_unit_{item.raw_material_id}")
-                if q_str is not None and q_str != "":
-                    issued_overrides[item.raw_material_id] = (q_str, u_str)
-
         try:
+            r_date = date.fromisoformat(r_date_str) if r_date_str else date.today()
+            prod = db.session.get(Product, product_id) if product_id else None
+            issued_overrides = {}
+            if prod and prod.active_bom:
+                for item in prod.active_bom.items:
+                    q_str = request.form.get(f"issue_qty_{item.raw_material_id}")
+                    u_str = request.form.get(f"issue_unit_{item.raw_material_id}")
+                    if q_str is not None and q_str != "":
+                        issued_overrides[item.raw_material_id] = (q_str, u_str)
+
             run = start_production_run(
                 product_id=product_id,
                 batch_count=batch_count,
@@ -81,6 +82,7 @@ def new_run():
             )
             return redirect(url_for("production.detail", run_id=run.id))
         except Exception as exc:
+            db.session.rollback()
             flash(str(exc), "danger")
 
     return render_template(
@@ -106,16 +108,29 @@ def detail(run_id: int):
             if not current_user.has_role("admin", "production", "owner"):
                 abort(403)
             try:
+                e_str = request.form.get("expense_date", "") or date.today().isoformat()
                 add_run_expense(
                     category=request.form.get("category", "labour"),
                     description=request.form.get("description", "Production overhead"),
                     amount=request.form.get("amount", "0"),
-                    expense_date=date.fromisoformat(request.form.get("expense_date", date.today().isoformat())),
+                    expense_date=date.fromisoformat(e_str),
                     production_run_id=run.id,
                     user=current_user,
                 )
                 flash("Overhead expense added and cost per packet updated.", "success")
             except Exception as exc:
+                db.session.rollback()
+                flash(str(exc), "danger")
+            return redirect(url_for("production.detail", run_id=run.id))
+
+        if action == "cancel":
+            if not current_user.has_role("production", "admin"):
+                abort(403)
+            try:
+                cancel_production_run(run.id, request.form.get("reason", ""), user=current_user)
+                flash(f"Production run {run.run_no} cancelled.", "warning")
+            except Exception as exc:
+                db.session.rollback()
                 flash(str(exc), "danger")
             return redirect(url_for("production.detail", run_id=run.id))
 
@@ -146,6 +161,7 @@ def detail(run_id: int):
                     "success",
                 )
             except Exception as exc:
+                db.session.rollback()
                 flash(str(exc), "danger")
             return redirect(url_for("production.detail", run_id=run.id))
 

@@ -4,6 +4,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 
 from app.decorators import roles_required
+from app.extensions import db
 from app.models import Purchase, RawMaterial, Supplier
 from app.services.purchasing import create_purchase
 from app.services.units import compatible_units
@@ -30,7 +31,6 @@ def new_purchase():
     if request.method == "POST":
         supplier_id = request.form.get("supplier_id", type=int)
         p_date_str = request.form.get("purchase_date", "")
-        p_date = date.fromisoformat(p_date_str) if p_date_str else date.today()
         invoice_ref = request.form.get("supplier_invoice_no", "")
         notes = request.form.get("notes", "")
 
@@ -40,21 +40,22 @@ def new_purchase():
         prices = request.form.getlist("unit_price[]")
         gsts = request.form.getlist("gst_rate[]")
 
-        items_data = []
-        for idx, rm_id in enumerate(rm_ids):
-            if not rm_id:
-                continue
-            items_data.append(
-                {
-                    "raw_material_id": int(rm_id),
-                    "quantity": qtys[idx],
-                    "unit": units[idx] if idx < len(units) else None,
-                    "unit_price": prices[idx],
-                    "gst_rate": gsts[idx] if idx < len(gsts) and gsts[idx] else "0",
-                }
-            )
-
         try:
+            p_date = date.fromisoformat(p_date_str) if p_date_str else date.today()
+            items_data = []
+            for idx, rm_id in enumerate(rm_ids):
+                if not rm_id:
+                    continue
+                items_data.append(
+                    {
+                        "raw_material_id": int(rm_id),
+                        "quantity": qtys[idx],
+                        "unit": units[idx] if idx < len(units) else None,
+                        "unit_price": prices[idx],
+                        "gst_rate": gsts[idx] if idx < len(gsts) and gsts[idx] else "0",
+                    }
+                )
+
             purchase = create_purchase(
                 supplier_id=supplier_id,
                 items_data=items_data,
@@ -69,6 +70,7 @@ def new_purchase():
             )
             return redirect(url_for("purchases.index"))
         except Exception as exc:
+            db.session.rollback()
             flash(str(exc), "danger")
 
     return render_template(

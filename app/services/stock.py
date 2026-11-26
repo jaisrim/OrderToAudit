@@ -1,8 +1,6 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func
-
 from app.extensions import db
 from app.models import (
     Product,
@@ -194,26 +192,16 @@ def reconcile_all_balances() -> list[dict]:
     results = []
     balances = StockBalance.query.order_by(StockBalance.item_type, StockBalance.id).all()
     for bal in balances:
-        q = db.session.query(func.coalesce(func.sum(StockMovement.qty_delta), 0))
         if bal.item_type == "raw_material":
-            q = q.filter(
-                StockMovement.item_type == "raw_material",
-                StockMovement.raw_material_id == bal.raw_material_id,
-            )
             name = bal.raw_material.name
             code = bal.raw_material.code
             sub_type = bal.raw_material.material_type
         else:
-            q = q.filter(
-                StockMovement.item_type == "product",
-                StockMovement.product_id == bal.product_id,
-            )
             name = bal.product.name
             code = bal.product.sku
             sub_type = "finished_goods"
 
-        # ExactDecimal returns Decimal values when queried directly, or int scaled when summed in SQL.
-        # Summing in Python from movements avoids SQL-level BigInteger scaling ambiguity.
+        # Summing ExactDecimal values in Python avoids SQL-level BigInteger scaling ambiguity.
         movements = (
             StockMovement.query.filter_by(
                 item_type=bal.item_type,

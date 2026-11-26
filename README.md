@@ -1,342 +1,307 @@
 # Order-to-Audit ERP
-### NIT Trichy – Centre for Digital Infrastructure | Winter Internship 2026
+### NIT Tiruchirappalli – Centre for Digital Infrastructure | Winter Internship 2026
 
-> A complete, production-ready **Order-to-Audit Management System** for a small South Indian snacks manufacturer — built with Python Flask, SQLAlchemy, Bootstrap 5, and Chart.js.
+> A complete, working **Order-to-Audit Management System** for a small South Indian snacks manufacturer (**Sri Kaveri Traditional Snacks Pvt. Ltd.**, Tiruchirappalli) — connecting field sales orders, GST billing, BOM-based production, immutable ledger inventory, costing, and auditor reports in one integrated web application.
 
 ---
 
-## Overview
+## 1. Overview & Linked Loops
 
-**Sri Kaveri Traditional Snacks Pvt. Ltd.** manufactures Murukku, Mixture, Chips, and Sweets. This ERP system digitises their entire business workflow:
+The system connects both factory operational loops at **Finished Goods Stock** so every transaction is entered once at its source and flows automatically into inventory balances, costing, and monthly audit reports:
 
+```text
+Sales Loop:      Salesman Order ──> Admin Verification ──> GST Invoice ──> Dispatch ──(-FG Stock)──┐
+                                                                                                   ▼
+Production Loop: Purchase ──> Raw Stock ──(BOM Issue)──> Production Run ──(+FG Stock)──> Monthly Auditor Reports
 ```
-Sales Order → Verification → GST Invoice → Dispatch → Receivables → Payment
-     ↕
-Purchase → Raw Material Stock → BOM Production → Variance Analysis → Costing
-```
-
-The system enforces **role-based access control** across five user roles, generates **GST-compliant PDF invoices**, maintains an **immutable stock ledger**, computes **weighted-average cost (WAC)**, and exports reports to PDF / Excel / CSV / Tally XML.
 
 ---
 
-## Features
-
-| Module | Key Capabilities |
-|---|---|
-| **Authentication & RBAC** | Secure bcrypt hashing, 5 roles, backend route enforcement, session timeout |
-| **Master Data** | Products, customers, suppliers, raw materials, UoM, GST rates, BOM |
-| **Sales Orders** | Mobile-optimised PWA entry, offline sync, approval queue, rejection with reason |
-| **Purchase Management** | Supplier invoices, automatic WAC stock updates, purchase ledger |
-| **Production & BOM** | BOM explosion, batch planning, actual consumption, damaged materials, yield & variance alerts |
-| **GST Billing** | CGST/SGST (intra-state) and IGST (inter-state), ReportLab PDF invoices, credit notes |
-| **Inventory** | Immutable movement ledger, low-stock alerts, adjustment entries, reconciliation |
-| **Receivables & Payments** | Invoice-wise payment recording, ageing, outstanding summary |
-| **Reports & Exports** | Sales register, GST summary, purchase register, stock ledger, production report, costing, receivables, audit log — all exportable as PDF / Excel / CSV / Tally XML |
-| **Dashboards** | Role-specific dashboards with Chart.js charts (yield trend, stock levels, receivables) |
-
----
-
-## User Roles
-
-| Role | Key Access |
-|---|---|
-| **Salesman** | Mobile order entry, own order status |
-| **Factory Admin** | Order approval, invoicing, dispatch, payments, all masters |
-| **Production Supervisor** | Production batch recording, material issues, damaged goods |
-| **Accountant / Auditor** | Read-only: all reports, invoices, stock ledger, audit log |
-| **Owner** | Executive dashboard, all KPIs, alerts, charts |
-
----
-
-## Technology Stack
+## 2. Technology Stack & Why
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3.13, Flask 3.x, Flask-SQLAlchemy, Flask-Login, Flask-WTF, Flask-Migrate |
-| Database | SQLite (dev) — PostgreSQL-compatible architecture |
-| Frontend | Bootstrap 5.3, Jinja2, Chart.js 4.4, vanilla JavaScript |
-| PDF Generation | ReportLab |
-| Excel Export | openpyxl |
-| WSGI Server | Waitress (production), Flask dev server (development) |
-| Testing | Pytest 9.x |
-| Security | CSRF tokens (Flask-WTF), bcrypt password hashing, role enforcement on every route |
+| Backend | Python 3.13, Flask 3.1, Flask-SQLAlchemy, Flask-Login, Flask-WTF, Flask-Migrate |
+| Database | SQLite (local dev/evaluation) — PostgreSQL-compatible schema & `DATABASE_URL` config |
+| Frontend | HTML5, CSS3, Bootstrap 5.3, Jinja2, Chart.js 4.4, vanilla JavaScript (mobile PWA-ready) |
+| PDF & Exports | ReportLab (GST Tax Invoices & PDF reports), openpyxl (Excel `.xlsx`), CSV, TallyPrime XML |
+| Testing | Pytest 9.2 |
+| WSGI Server | Waitress (Windows/local), Gunicorn (Linux/Docker/PaaS) |
+
+**Stack Justification:** Python + Flask with SQLAlchemy and Jinja2 provides a lightweight, single-deployment monolith where financial `Decimal` logic, role-based access control, PDF invoicing, and ledger transactions share one ACID transaction boundary without cross-service sync bugs. Bootstrap 5 + `localStorage` offline queueing gives field salesmen a fast mobile browser interface without maintaining separate native apps, while `ExactDecimal` (`BigInteger` paisa/milli-unit columns) keeps arithmetic portable between SQLite and PostgreSQL.
 
 ---
 
-## Project Folder Structure
+## 3. Feature Coverage vs. Problem Statement (Section 6 Scope)
 
-```
+### Must Have (All Implemented ✅)
+- Role-based authentication & server-side authorization (`salesman`, `admin`, `production`, `accountant`, `owner`)
+- Product, customer, supplier, raw/packaging material, and Bill of Materials (BOM) masters (plus pack-size BOM cloning, e.g. `200g` → `500g`)
+- Mobile-friendly field order entry (with `packet`/`carton` unit conversion) and Factory Admin order verification/approval/rejection with stock check
+- GST-compliant Tax Invoice PDF (CGST/SGST vs. IGST by place of supply, HSN codes, GSTIN, financial-year numbering `INV/2026-27/XXXX`, WhatsApp & Email share links)
+- BOM-based production run that automatically deducts raw/packaging material (including wastage/damage) and adds finished goods with batch & expiry dates
+- Planned vs. actual material consumption and yield variance calculation with automatic flagging (`> 3%` tolerance)
+- Always-current Stock Summary and append-only Stock Movement Ledger (`Opening + Receipts - Issues/Sales ± Adjustments = Closing`)
+- Monthly Sales Register and Stock Report exportable to Excel (`.xlsx`), CSV, and PDF
+
+### Should Have (All Implemented ✅)
+- Raw material purchase recording with supplier invoices & Weighted Average Cost (WAC) updates
+- Partial/full customer payment tracking, customer outstanding balances, and ageing buckets (`0–30`, `31–60`, `61–90`, `90+` days)
+- Cost per packet with direct production overheads (labour, gas/power) and gross margin calculation
+- GST Summary report mapped to GSTR-1 (B2B, B2C, Credit Notes, HSN Table 12) & GSTR-3B (Intra-State vs. Inter-State)
+- Automated variance alerts (`> 3%`) and Owner Executive Dashboard with Chart.js visualizations
+
+### Stretch Goals Implemented
+- **Offline order capture with idempotent sync**: Field orders queued in browser `localStorage` under weak/offline network conditions sync safely via `/sales/api/sync` with `client_offline_id` deduplication ✅
+- **Batch & expiry tracking (FEFO view)**: Finished-goods production lots carry auto-generated batch numbers and `best_before` expiry dates sorted in FEFO order ✅
+- **Reorder levels & low-stock alerts**: Surfaced on Owner, Admin, and Production dashboards ✅
+- **Production demand planner**: Calculates shortfall across pending submitted/approved orders and recommends exact BOM batch counts (`/production/planner`) ✅
+- **Tally-compatible XML export**: Generates TallyPrime Sales Voucher import XML from Sales Register ✅
+- **Tamil bilingual floor interface**: English / தமிழ் toggle in the top bar for Mobile Order Entry and Production Floor screens ✅
+
+### Known Gaps / Intentional Simplifications
+- **e-Invoice (IRN / QR) & e-Way Bill JSON mock**: Not implemented (only GST Tax Invoice PDF and Tally XML export are included).
+- **Salesman GPS check-in / route visit log**: Not included; order attribution relies on logged-in salesman user ID and assigned customers.
+- **Factory-wide monthly rent/salary apportionment**: Overheads attach directly to `ProductionRun` batches rather than auto-prorating unlinked monthly utility bills across runs (can be extended using `Expense` rows with `production_run_id=NULL`).
+- **Partial dispatch & sales return credit notes**: Dispatch ships the full invoiced order atomically; cancellations reverse full unpaid invoices via `CreditNote` with optional stock restoration.
+
+---
+
+## 4. Valuation, Costing & Key Assumptions
+
+1. **Inventory Valuation — Weighted Average Cost (WAC):** Chosen instead of FIFO because bulk ingredients (flour, frying oil, spices) are stored and replenished in shared bins/tanks rather than physically segregated by purchase lot. Formula on each purchase receipt:
+   $$\text{WAC}_{\text{new}} = \frac{(Q_{\text{existing}} \times C_{\text{existing}}) + (Q_{\text{purchased}} \times P_{\text{unit}})}{Q_{\text{existing}} + Q_{\text{purchased}}}$$
+2. **Overhead Allocation Rule:** Direct factory overheads (`labour`, `gas_power`, `maintenance`) are attributed directly to each `ProductionRun` (`Expense.production_run_id`), recalculating `total_cost = material_cost + overhead_cost` and `cost_per_packet = total_cost / actual_good_qty`.
+3. **Wastage Absorption:** Damaged packaging and over-issued ingredients (e.g., `6` damaged pouches, `10.5 L` oil) are deducted separately in the stock ledger (`PRODUCTION_WASTAGE` / `PRODUCTION_ISSUE`) and absorbed into the batch cost divided by **good saleable packets (`188`)** rather than gross output.
+4. **Precision Arithmetic (`ExactDecimal`):** Money (`scale=2`), quantities (`scale=3`), and unit costs (`scale=4`) are stored as scaled `BigInteger` values in SQL and processed via Python `decimal.Decimal` (`ROUND_HALF_UP`) so no floating-point drift occurs.
+5. **Immutable Financials & Traceable Stock:** Every stock change runs through `app/services/stock.py:record_movement()` and writes a `StockMovement` row linked to its source document (`Purchase`, `ProductionRun`, `Dispatch`, `CreditNote`, or `Adjustment`). Posted GST invoices are never deleted; cancellations create a `CreditNote` (`CN/FY/XXXX`).
+
+---
+
+## 5. Exact Project Folder Structure
+
+```text
 OrderToAudit/
 ├── app/
-│   ├── __init__.py          # Application factory
-│   ├── config.py            # Config, TestingConfig
-│   ├── decorators.py        # @roles_required decorator
-│   ├── extensions.py        # db, login_manager, csrf, migrate
-│   ├── models.py            # All SQLAlchemy models (ExactDecimal BigInt)
+│   ├── __init__.py                     # Flask app factory, context processor, CLI seed, error handlers
+│   ├── config.py                       # Config, DevelopmentConfig, TestingConfig, ProductionConfig
+│   ├── decorators.py                   # Server-side @roles_required decorator
+│   ├── extensions.py                   # SQLAlchemy, LoginManager, CSRFProtect, Flask-Migrate
+│   ├── models.py                       # Normalized ORM schema with ExactDecimal BigInteger storage
+│   ├── seed.py                         # Idempotent Section 5 benchmark & catalog seeder
 │   ├── routes/
-│   │   ├── auth.py          # Login, logout, user management
-│   │   ├── billing.py       # Invoices, dispatch, payments, credit notes
-│   │   ├── dashboard.py     # Role-specific dashboards + Chart.js API
-│   │   ├── inventory.py     # Stock summary, ledger, adjustments
-│   │   ├── masters.py       # Products, customers, suppliers, materials, BOM
-│   │   ├── production.py    # Batches, consumption, output, variance
-│   │   ├── purchases.py     # Purchase orders and stock updates
-│   │   ├── reports.py       # All report views and exports
-│   │   └── sales.py         # Order entry, approval queue, offline sync
+│   │   ├── __init__.py
+│   │   ├── auth.py                     # Login (username/email), logout, language toggle, user mgmt
+│   │   ├── billing.py                  # GST invoices, PDF download, dispatch, payments, credit notes
+│   │   ├── dashboard.py                # Role landing redirect, Owner/Admin/Production dashboards, Chart API
+│   │   ├── inventory.py                # Reconciled stock summary, ledger filters, audited adjustments
+│   │   ├── masters.py                  # Products, customers, suppliers, materials, BOMs & pack cloning
+│   │   ├── production.py               # Run start/complete/cancel, overhead entry, demand planner
+│   │   ├── purchases.py                # RM/packaging purchases & WAC updates
+│   │   ├── reports.py                  # Monthly reports & CSV/XLSX/PDF/Tally exports
+│   │   └── sales.py                    # Mobile order entry, offline sync API, my orders, approval queue
 │   ├── services/
-│   │   ├── audit.py         # Audit log recording
-│   │   ├── billing.py       # GST calculation, invoice creation
-│   │   ├── pdf_service.py   # ReportLab PDF invoice + reports
-│   │   ├── production.py    # BOM explosion, variances, costing
-│   │   ├── purchasing.py    # WAC update logic
-│   │   ├── reports.py       # CSV/Excel/PDF/Tally XML exports
-│   │   ├── sales.py         # Order creation, approval, rejection
-│   │   ├── sequences.py     # FY-scoped document numbers
-│   │   ├── stock.py         # Immutable ledger, reconcile, low-stock
-│   │   └── units.py         # Unit conversions (kg↔g, L↔mL, carton↔pkt)
+│   │   ├── __init__.py
+│   │   ├── audit.py                    # Immutable AuditLog helper
+│   │   ├── billing.py                  # CGST/SGST/IGST logic, dispatch stock deduction, payments, CN
+│   │   ├── pdf_service.py              # ReportLab GST Tax Invoice PDF & tabular audit report PDFs
+│   │   ├── production.py               # BOM explosion, unit conversion, variance alerts, run costing
+│   │   ├── purchasing.py               # Purchase validation, WAC recalculation & PURCHASE_IN ledger
+│   │   ├── reports.py                  # Register/GST/Stock/Ageing queries, CSV/Excel/Tally XML builders
+│   │   ├── sales.py                    # Order creation (packet/carton), stock check, demand planner
+│   │   ├── sequences.py                # FY-scoped sequential document numbers (SO/INV/DSP/PAY/CN/PUR/PR)
+│   │   ├── stock.py                    # Ledger-backed balance engine, negative-stock guard, reconcile check
+│   │   └── units.py                    # Exact Decimal conversions (kg<->g, litre<->ml, carton<->packet)
 │   ├── static/
-│   │   ├── css/app.css      # ERP navy theme, responsive, status pills
-│   │   ├── js/app.js        # Sidebar, form validation
-│   │   ├── js/dashboard.js  # Chart.js charts
-│   │   └── manifest.json    # PWA manifest (mobile)
+│   │   ├── css/app.css                 # Responsive ERP navy theme, status pills, touch targets
+│   │   ├── js/app.js                   # Mobile sidebar toggle & post-interaction validation
+│   │   ├── js/dashboard.js             # Chart.js dashboard chart renderer
+│   │   └── manifest.json               # PWA manifest for mobile field sales
 │   └── templates/
-│       ├── base.html        # Bootstrap 5 layout, sidebar, CSRF
-│       ├── auth/            # Login, user management
-│       ├── dashboard/       # Owner, admin, production dashboards
-│       ├── masters/         # Products, customers, suppliers, BOM
-│       ├── purchases/       # Purchase entry and history
-│       ├── production/      # Batch list, detail, planner
-│       ├── inventory/       # Stock summary, ledger, adjust
-│       ├── sales/           # Mobile order, queue, detail
-│       ├── billing/         # Invoices, payments
-│       ├── reports/         # All report pages
-│       └── errors/          # 403, 404, 500 error pages
+│       ├── base.html
+│       ├── auth/
+│       │   ├── login.html
+│       │   └── users.html
+│       ├── billing/
+│       │   ├── invoice_detail.html
+│       │   ├── invoices.html
+│       │   └── payments.html
+│       ├── dashboard/
+│       │   ├── admin.html
+│       │   ├── owner.html
+│       │   └── production.html
+│       ├── errors/
+│       │   ├── 403.html
+│       │   ├── 404.html
+│       │   └── 500.html
+│       ├── inventory/
+│       │   ├── adjust.html
+│       │   ├── ledger.html
+│       │   └── summary.html
+│       ├── masters/
+│       │   ├── bom_detail.html
+│       │   ├── boms.html
+│       │   ├── customers.html
+│       │   ├── materials.html
+│       │   ├── products.html
+│       │   └── suppliers.html
+│       ├── production/
+│       │   ├── detail.html
+│       │   ├── index.html
+│       │   ├── new.html
+│       │   └── planner.html
+│       ├── purchases/
+│       │   ├── index.html
+│       │   └── new.html
+│       ├── reports/
+│       │   ├── _period_filter.html
+│       │   ├── audit_log.html
+│       │   ├── costing.html
+│       │   ├── gst_summary.html
+│       │   ├── index.html
+│       │   ├── production_report.html
+│       │   ├── purchase_register.html
+│       │   ├── receivables.html
+│       │   ├── sales_register.html
+│       │   └── stock_report.html
+│       └── sales/
+│           ├── detail.html
+│           ├── mobile_order.html
+│           ├── my_orders.html
+│           └── queue.html
 ├── docs/
-│   ├── DESIGN.md                  # Architecture, ER model, design decisions
-│   ├── DESIGN_NOTE_SUBMISSION.md  # 2-page academic design note
-│   ├── DEMO_WALKTHROUGH.md        # 8-minute demo script
-│   └── USER_GUIDE.md              # Role-by-role user guide
+│   ├── DEMO_WALKTHROUGH.md             # Under-8-minute benchmark walkthrough script
+│   ├── DESIGN.md                       # Technical architecture, ER summary & costing math
+│   ├── DESIGN_NOTE_SUBMISSION.md       # 2-page internship submission design note
+│   └── USER_GUIDE.md                   # Role-by-role operational instructions
+├── instance/                           # Created at runtime; holds local SQLite database (gitignored)
+│   └── order_to_audit.db
+├── scripts/
+│   ├── __init__.py
+│   └── verify_benchmark.py             # Executable Section 5 benchmark runner & strict assertions
 ├── tests/
-│   ├── conftest.py                   # Pytest fixtures (test client, seed DB)
-│   ├── test_auth_rbac.py             # Login, RBAC enforcement
-│   ├── test_benchmark_scenario.py    # Section 5 end-to-end benchmark
-│   ├── test_dashboards_and_ui.py     # Role dashboards, charts, inventory
-│   ├── test_production_and_costing.py# BOM variance, cost/packet, BOM clone
-│   ├── test_sales_gst_payments.py    # Offline sync, IGST, credit note, PDF
-│   └── test_units_and_stock.py       # Unit conversions, negative stock, reconcile
-├── .env.example             # Environment variable template
+│   ├── conftest.py                     # Pytest client & seeded in-memory DB fixture
+│   ├── test_auth_rbac.py               # Role redirects, login by username/email, RBAC 403 matrix
+│   ├── test_benchmark_scenario.py      # Full HTTP end-to-end Section 5 benchmark test
+│   ├── test_dashboards_and_ui.py       # Role dashboards, Chart API, inventory adjustment
+│   ├── test_production_and_costing.py  # BOM variance, costing, pack-size clone, run cancel
+│   ├── test_sales_gst_payments.py      # Carton orders, offline sync rollback, IGST, CN, PDF, exports
+│   └── test_units_and_stock.py         # Unit conversions, negative stock block, ledger reconciliation
+├── .env.example                        # Environment configuration template
 ├── .gitignore
-├── Dockerfile               # Container build
-├── docker-compose.yml       # Compose for app + (optional) PostgreSQL
-├── Procfile                 # Heroku/Railway deployment
+├── Dockerfile                          # Container build
+├── Procfile                            # PaaS web startup command
+├── README.md
+├── docker-compose.yml                  # One-command containerized run
 ├── requirements.txt
-├── run.py                   # Development entry point
-├── seed.py                  # CLI entry point for seeding benchmark data
-└── verify_benchmark.py      # Runs Section 5 benchmark, prints expected vs actual
+├── run.py                              # Flask app entry point
+└── seed.py                             # Database initializer & Section 5 master data seeder
 ```
 
 ---
 
-## Installation — Windows
+## 6. Installation & Running Locally (Windows / Linux / Docker)
 
-### Prerequisites
-
-- Python 3.13 (download from [python.org](https://www.python.org/downloads/))
-- Git
-
-### Step 1 — Clone the repository
+### Windows Setup
 
 ```bat
 git clone https://github.com/jaisrim/OrderToAudit.git
 cd OrderToAudit
-```
-
-### Step 2 — Create a virtual environment
-
-```bat
 python -m venv .venv
 .venv\Scripts\activate
-```
-
-Your prompt will now show `(.venv)`.
-
-### Step 3 — Install dependencies
-
-```bat
 pip install -r requirements.txt
-```
-
-### Step 4 — Configure environment variables
-
-```bat
 copy .env.example .env
-```
-
-Open `.env` in any text editor and set:
-
-```env
-SECRET_KEY=your-long-random-secret-key-here
-FLASK_ENV=development
-DATABASE_URL=sqlite:///order_to_audit.db
-```
-
-> **Tip:** Generate a secret key with:
-> ```bat
-> python -c "import secrets; print(secrets.token_hex(32))"
-> ```
-
-### Step 5 — Seed the database
-
-```bat
-python seed.py
-```
-
-This creates all tables and loads the **Section 5 benchmark scenario** (products, customers, suppliers, materials, BOM, users, orders, production, invoices, payments).
-
-### Step 6 — Run the application
-
-```bat
+python seed.py --reset
 python run.py
 ```
 
-Open your browser at: **http://127.0.0.1:5000**
+Open **http://127.0.0.1:5000** in your browser.  
+*(Note: If you created `.venv` with `uv`, install via `uv pip install -r requirements.txt`.)*
 
----
-
-## Demo Login Credentials
-
-All accounts use the password: **`Demo@123`**
-
-| Role | Email | Access |
-|---|---|---|
-| Owner | `owner@kaveri.com` | Executive dashboard, all KPIs |
-| Factory Admin | `admin@kaveri.com` | All operations, masters, billing |
-| Salesman | `salesman@kaveri.com` | Mobile order entry, own orders |
-| Production Supervisor | `production@kaveri.com` | Production batches, consumption |
-| Accountant / Auditor | `accountant@kaveri.com` | Read-only reports, audit log |
-| Salesman 2 | `salesman2@kaveri.com` | Second salesman (testing) |
-
----
-
-## Running Tests
-
-Ensure the virtual environment is active, then:
-
-```bat
-.venv\Scripts\python.exe -m pytest tests\ -v
-```
-
-Expected output:
-
-```
-10 passed in ~60s
-```
-
-### Test coverage
-
-| Test file | What it covers |
-|---|---|
-| `test_auth_rbac.py` | Login redirects by role, backend RBAC on protected routes |
-| `test_benchmark_scenario.py` | Full Section 5 workflow: orders, production, invoices, payments |
-| `test_dashboards_and_ui.py` | All role dashboards, Chart.js API, inventory adjustment |
-| `test_production_and_costing.py` | BOM explosion, yield variance, cost/packet (₹31.1436) |
-| `test_sales_gst_payments.py` | Offline sync idempotency, IGST, credit note, PDF, CSV export |
-| `test_units_and_stock.py` | Unit conversion, negative stock prevention, reconciliation |
-
----
-
-## Benchmark Verification
-
-Run the benchmark verification script to confirm all Section 5 expected values:
-
-```bat
-python verify_benchmark.py
-```
-
-### Section 5 Benchmark Results
-
-| Metric | Expected | Result |
-|---|---|---|
-| Flour WAC after purchase | ₹43.1250 / kg | ✅ |
-| Oil WAC | ₹120.00 / L | ✅ |
-| Flour consumed (40 kg batch) | 40.00 kg | ✅ |
-| Flour stock after production | 120.00 kg | ✅ |
-| Oil stock after production | 19.50 L | ✅ |
-| Pouches stock after production | 306 pcs | ✅ |
-| FG Murukku produced | 188 pkts | ✅ |
-| FG Murukku after dispatch 150 | 88 pkts | ✅ |
-| Retailer A invoice (intra-state) | CGST ₹187.50 + SGST ₹187.50 | ✅ |
-| Retailer A total | ₹7,875.00 | ✅ |
-| Outstanding after ₹4,000 payment | ₹3,875.00 | ✅ |
-| Distributor B shortfall (120 req.) | 32 pkts short | ✅ |
-| Cost per packet (Murukku) | **₹31.1436** | ✅ |
-| Yield variance | **−6.00%** (flagged) | ✅ |
-| Oil usage variance | **+5.00%** (flagged) | ✅ |
-| Stock ledger reconciled | True | ✅ |
-
----
-
-## Environment Variables
-
-| Variable | Default | Description |
-|---|---|---|
-| `SECRET_KEY` | *(required)* | Flask session signing key |
-| `FLASK_ENV` | `development` | `development` or `production` |
-| `DATABASE_URL` | `sqlite:///order_to_audit.db` | SQLAlchemy database URI |
-| `MAIL_SERVER` | *(optional)* | SMTP server for email alerts |
-| `LOW_STOCK_ALERT_EMAIL` | *(optional)* | Email address for stock alerts |
-
----
-
-## Key Design Decisions
-
-### ExactDecimal — No Floating Point Money
-All financial amounts and stock quantities are stored as `BigInteger` with a fixed scale factor (money ×100, qty ×1000, rate ×10000). This avoids IEEE 754 rounding errors in financial calculations.
-
-### WAC Valuation (not FIFO)
-Weighted-average cost is used because bulk raw materials (rice flour, oil) are mixed across batches — per-batch FIFO tracking is impractical.
-
-### Immutable Stock Ledger
-Every stock change is recorded as an append-only `StockMovement` row. Balances are always derived from the ledger; there is no direct balance column to corrupt.
-
-### RBAC on Every Route
-The `@roles_required(...)` decorator is applied to every blueprint route. POST handlers additionally verify the caller's role and return an HTTP 403 / redirect on violations — not just hidden UI buttons.
-
-### Negative Stock Prevention
-`stock.record_movement()` raises a `StockError` if a deduction would push the balance below zero. Production and dispatch routes catch this and show a user-friendly error.
-
----
-
-## Screenshots
-
-> *Add screenshots of the application here during your demo.*
-
-Suggested screenshots:
-1. Owner dashboard (Chart.js charts)
-2. Mobile salesman order entry
-3. BOM production batch detail
-4. GST invoice PDF
-5. Reports — Stock ledger
-
----
-
-## Deployment (Optional)
-
-### Docker
+### Docker Compose (Single-Command Run)
 
 ```bat
 docker compose up --build
 ```
 
-### Heroku / Railway
+---
 
-The `Procfile` is included. Set the `DATABASE_URL` environment variable to a PostgreSQL URL.
+## 7. Demo Role Login Credentials
+
+You can sign in using either **Username** or **Email**, or click any role card on `/login`.  
+All demo accounts use the password: **`Demo@123`**
+
+| Role | Username | Email | Permitted Workspace |
+|---|---|---|---|
+| **Salesman A** | `salesman_a` | `salesman_a@srikaverisnacks.example` | Mobile Order Entry, Own Orders & Sales, Price List |
+| **Salesman B** | `salesman_b` | `salesman_b@srikaverisnacks.example` | Mobile Order Entry, Own Orders & Sales, Price List |
+| **Factory Admin** | `admin` | `admin@srikaverisnacks.example` | Order Verification, GST Invoices, Dispatch, Payments, Masters, Purchases, Users |
+| **Production Supervisor** | `supervisor` | `production@srikaverisnacks.example` | Production Floor, Demand Planner, BOM Runs, Purchases, Stock Summary/Ledger |
+| **Accountant / Auditor** | `auditor` | `auditor@srikaverisnacks.example` | Read-Only Reports Hub, GSTR-1/3B, Ageing, Audit Trail, Exports |
+| **Owner** | `owner` | `owner@srikaverisnacks.example` | Owner Executive Dashboard, KPIs, Chart.js Charts, Variance & Stock Alerts |
 
 ---
 
-## Acknowledgements
+## 8. Running Tests & Benchmark Verification
 
-Developed as part of the **NIT Trichy – Centre for Digital Infrastructure** Winter Internship 2026 selection assignment.
+### Run Automated Test Suite
 
-**Company**: Sri Kaveri Traditional Snacks Pvt. Ltd. (fictional case study)  
-**Problem statement**: Winter Internship Application 2026 — Order-to-Audit System for a Small Food Manufacturer
+```bat
+.venv\Scripts\python.exe -m pytest tests\ -v
+```
+
+### Run Standalone Section 5 Benchmark Verification
+
+```bat
+.venv\Scripts\python.exe scripts/verify_benchmark.py
+```
+
+### Section 5 Benchmark Check Results
+
+| Check | Expected (PDF Section 5) | Actual System Output | Status |
+|---|---|---|---|
+| Flour closing balance | `120 kg` (`100 + 60 − 40`) | `120.000 kg` (WAC `₹43.1250/kg`) | ✅ |
+| Oil closing balance | `19.5 L` | `19.500 L` (`10.5 L` issued) | ✅ |
+| Pouches closing balance | `306 pcs` (`500 − 188 − 6`) | `306.000 pcs` | ✅ |
+| Cartons closing balance | `21 pcs` (`30 − 9`) | `21.000 pcs` | ✅ |
+| Finished goods after run | `238 packets` (`50 + 188`) | `238.000 packet` | ✅ |
+| Finished goods after Retailer A dispatch | `88 packets` | `88.000 packet` | ✅ |
+| Yield variance | `188` vs `200` (`−6%`, flagged) | `-6.00%` (`is_yield_flagged=True`) | ✅ |
+| Oil consumption variance | `+5%`, flagged | `5.00%` (`is_variance_flagged=True`) | ✅ |
+| Retailer A invoice (Tamil Nadu) | `₹7,500 + ₹187.50 CGST + ₹187.50 SGST = ₹7,875` | `Taxable ₹7500.00 + CGST ₹187.50 + SGST ₹187.50 = ₹7875.00` | ✅ |
+| Retailer A outstanding after `₹4,000` payment | `₹3,875` | `₹3875.00` (Status: `partial`) | ✅ |
+| Distributor B order (`120` pkts, Karnataka) | `Shortage of 32 packets flagged; IGST applies` | `Short by 32.000 packet`; approval blocked; IGST `₹300.00` previewed | ✅ |
+| Cost per packet (`Murukku 200g`) | Stated valuation & overhead rule | **`₹31.1436/pkt`** (`₹31.14` rounded) — `(₹4,055.00 mat + ₹1,800.00 ovh) / 188` | ✅ |
+| Stock ledger reconciliation | Balance equals ledger movements | `reconcile_all_balances()` = `100% True` | ✅ |
+
+**Cost/Packet Formula Breakdown:**
+- Materials (WAC): Flour (`40 × 43.1250 = ₹1,725.00`) + Oil (`10.5 × 140 = ₹1,470.00`) + Spice (`1.2 × 200 = ₹240.00`) + Pouches (`194 × 2.50 = ₹485.00`) + Cartons (`9 × 15 = ₹135.00`) = **`₹4,055.00`**
+- Direct Overheads: Labour (`₹1,200.00`) + Gas/Power (`₹600.00`) = **`₹1,800.00`**
+- Total Batch Cost: `₹5,855.00 / 188 good packets` = **`₹31.1436/packet`** (Selling price `₹50.00` → Gross Margin `₹18.86/packet`)
+
+---
+
+## 9. Environment Variables (`.env.example`)
+
+| Variable | Default | Description |
+|---|---|---|
+| `FLASK_APP` | `run.py` | Flask application entry point |
+| `FLASK_ENV` | `development` | `development` or `production` |
+| `SECRET_KEY` | `change-me-to-a-long-random-secret-key` | Session & CSRF signing secret |
+| `DATABASE_URL` | `sqlite:///order_to_audit.db` | SQLite default or PostgreSQL connection URI |
+| `FACTORY_NAME` | `Sri Kaveri Traditional Snacks Pvt. Ltd.` | Company legal name on PDF invoices |
+| `FACTORY_GSTIN` | `33AABCS1429B1Z5` | Factory 15-digit GSTIN (State `33` = Tamil Nadu) |
+| `FACTORY_STATE` | `Tamil Nadu` | Place-of-supply home state |
+| `FACTORY_STATE_CODE` | `33` | GST home state code |
+| `FACTORY_ADDRESS` | `42, Industrial Estate, Thuvakudi, Tiruchirappalli, Tamil Nadu - 620015` | Address on GST invoices |
+| `FACTORY_PHONE` | `+91 431 2501234` | Contact phone on GST invoices |
+| `VARIANCE_TOLERANCE_PCT` | `3.0` | Threshold (%) for production variance flags |
+
+---
+
+## 10. Documentation
+
+- [`docs/DESIGN.md`](docs/DESIGN.md) — System architecture, `ExactDecimal` precision, WAC costing & security model
+- [`docs/DESIGN_NOTE_SUBMISSION.md`](docs/DESIGN_NOTE_SUBMISSION.md) — Concise 2-page design note with ER diagram for evaluation
+- [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) — Step-by-step instructions by user role
+- [`docs/DEMO_WALKTHROUGH.md`](docs/DEMO_WALKTHROUGH.md) — Sub-8-minute demo walkthrough matching Section 5

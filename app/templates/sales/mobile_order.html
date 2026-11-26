@@ -3,7 +3,7 @@
 {% block title %}Mobile Field Order{% endblock %}
 {% block page_heading %}{{ 'விற்பனை ஆர்டர் / Mobile Field Order Entry' if lang == 'ta' else 'Mobile Field Order Entry' }}{% endblock %}
 {% block content %}
-<div class="mx-auto mobile-order-card" style="max-width: 680px;">
+<div class="mx-auto mobile-order-card" style="max-width: 720px;">
   <!-- Connectivity & Offline Queue Status -->
   <div class="erp-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
     <div>
@@ -19,6 +19,18 @@
     </div>
   </div>
 
+  <!-- Non-blocking Inline Sync / Offline Feedback -->
+  <div id="offlineBanner" class="alert alert-info d-none py-2 small" role="status" aria-live="polite"></div>
+
+  <!-- Queued Offline Orders List (when present) -->
+  <div id="offlineQueuePanel" class="erp-card p-3 mb-3 d-none border-warning">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 m-0 text-warning">Pending Offline Queue</h2>
+      <small class="text-muted">Auto-syncs when network returns</small>
+    </div>
+    <ul id="offlineQueueList" class="list-group list-group-flush small"></ul>
+  </div>
+
   <div class="erp-card p-3 p-md-4">
     <form id="mobileOrderForm" method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -29,33 +41,41 @@
         <select id="cust_select" name="customer_id" class="form-select" required>
           <option value="">-- Choose Customer --</option>
           {% for c in customers %}
-          <option value="{{ c.id }}" data-state="{{ c.state }}">{{ c.name }} — {{ c.city }}, {{ c.state }} ({{ c.customer_type.title() }})</option>
+          <option value="{{ c.id }}" data-interstate="{{ '1' if is_inter_state_customer(c) else '0' }}" data-state="{{ c.state }}">
+            {{ c.name }} — {{ c.city }}, {{ c.state }} ({{ c.customer_type.title() }})
+          </option>
           {% endfor %}
         </select>
         <div id="taxRegimeHint" class="small text-muted mt-1"></div>
       </div>
 
       <div class="mb-2 d-flex justify-content-between align-items-center">
-        <label class="form-label fw-semibold m-0">2. Add Products &amp; Quantities</label>
+        <label class="form-label fw-semibold m-0">2. Add Products, Units &amp; Quantities</label>
         <button type="button" id="addOrderLine" class="btn btn-sm btn-outline-primary">+ Add Product</button>
       </div>
 
       <div id="orderLines" class="d-grid gap-2 mb-3">
         <div class="border rounded p-2 bg-light order-line">
           <div class="row g-2 align-items-center">
-            <div class="col-12 col-sm-7">
-              <select name="product_id[]" class="form-select prod-select" required>
+            <div class="col-12 col-sm-5">
+              <select name="product_id[]" class="form-select prod-select" required aria-label="Product">
                 {% for p in products %}
-                <option value="{{ p.id }}" data-price="{{ p.selling_price }}" data-gst="{{ p.gst_rate }}" data-stock="{{ stock_map[p.id] }}">
+                <option value="{{ p.id }}" data-price="{{ p.selling_price }}" data-gst="{{ p.gst_rate }}" data-ppc="{{ p.packets_per_carton }}" data-stock="{{ stock_map[p.id] }}">
                   {{ p.name }} — &#8377;{{ "%.2f"|format(p.selling_price) }} (Stock: {{ "%.0f"|format(stock_map[p.id]) }})
                 </option>
                 {% endfor %}
               </select>
             </div>
-            <div class="col-8 col-sm-3">
-              <input name="quantity[]" type="number" step="1" min="1" class="form-control qty-input" placeholder="Qty" value="10" required>
+            <div class="col-5 col-sm-3">
+              <input name="quantity[]" type="number" step="1" min="1" class="form-control qty-input" placeholder="Qty" value="10" required aria-label="Quantity">
             </div>
-            <div class="col-4 col-sm-2 text-end">
+            <div class="col-4 col-sm-2">
+              <select name="unit[]" class="form-select unit-select" aria-label="Unit">
+                <option value="packet" selected>Pkts</option>
+                <option value="carton">Cartons</option>
+              </select>
+            </div>
+            <div class="col-3 col-sm-2 text-end">
               <button type="button" class="btn btn-outline-danger w-100 remove-line" aria-label="Remove line">&times;</button>
             </div>
           </div>
@@ -68,6 +88,7 @@
       </div>
 
       <div class="bg-light border rounded p-3 mb-3">
+        <div class="d-flex justify-content-between small"><span>Total Packets:</span><strong id="estPackets">0</strong></div>
         <div class="d-flex justify-content-between small"><span>Estimated Taxable:</span><strong id="estTaxable">&#8377;0.00</strong></div>
         <div class="d-flex justify-content-between small"><span>Estimated GST:</span><strong id="estGst">&#8377;0.00</strong></div>
         <div class="d-flex justify-content-between fs-5 fw-bold border-top pt-2 mt-1"><span>Order Total:</span><span id="estTotal">&#8377;0.00</span></div>
@@ -85,7 +106,6 @@
 <script>
 (() => {
   const QUEUE_KEY = 'ota_offline_orders_v1';
-  const factoryState = {{ factory_state|tojson }};
   const syncUrl = {{ url_for('sales.sync_offline_orders')|tojson }};
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 
@@ -96,9 +116,18 @@
   const simToggle = document.getElementById('simulateOfflineToggle');
   const netBadge = document.getElementById('netBadge');
   const qBadge = document.getElementById('offlineCountBadge');
+  const qPanel = document.getElementById('offlineQueuePanel');
+  const qList = document.getElementById('offlineQueueList');
+  const banner = document.getElementById('offlineBanner');
   const syncBtn = document.getElementById('syncOfflineBtn');
 
   const isOffline = () => !navigator.onLine || simToggle.checked;
+
+  function showNotice(msg, kind = 'info') {
+    banner.className = `alert alert-${kind} py-2 small`;
+    banner.textContent = msg;
+    banner.classList.remove('d-none');
+  }
 
   function loadQueue() {
     try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; }
@@ -116,31 +145,54 @@
     if (q.length > 0) {
       qBadge.classList.remove('d-none');
       qBadge.textContent = `${q.length} order(s) saved offline`;
+      qPanel.classList.remove('d-none');
       syncBtn.classList.toggle('d-none', offline);
+      qList.innerHTML = q.map((item, idx) => `
+        <li class="list-group-item px-0 py-1 d-flex justify-content-between align-items-center">
+          <span><strong>${item.customer_name || 'Customer #' + item.customer_id}</strong> &bull; ${item.items.length} line(s) (${item.order_date})</span>
+          <button type="button" class="btn btn-sm btn-link text-danger p-0" data-rm-idx="${idx}">Discard</button>
+        </li>
+      `).join('');
     } else {
       qBadge.classList.add('d-none');
+      qPanel.classList.add('d-none');
       syncBtn.classList.add('d-none');
+      qList.innerHTML = '';
     }
   }
 
+  qList.addEventListener('click', (e) => {
+    const idx = e.target.dataset?.rmIdx;
+    if (idx !== undefined) {
+      const q = loadQueue();
+      q.splice(parseInt(idx, 10), 1);
+      saveQueue(q);
+    }
+  });
+
   function recalcTotals() {
-    let taxable = 0, gst = 0;
+    let totalPkts = 0, taxable = 0, gst = 0;
     document.querySelectorAll('.order-line').forEach(row => {
       const opt = row.querySelector('.prod-select')?.selectedOptions[0];
-      const qty = parseFloat(row.querySelector('.qty-input')?.value || '0') || 0;
+      const qtyRaw = parseFloat(row.querySelector('.qty-input')?.value || '0') || 0;
+      const unitVal = row.querySelector('.unit-select')?.value || 'packet';
+      const ppc = parseInt(opt?.dataset.ppc || '20', 10) || 20;
+      const qtyPkts = unitVal === 'carton' ? qtyRaw * ppc : qtyRaw;
       const price = parseFloat(opt?.dataset.price || '0') || 0;
       const gstRate = parseFloat(opt?.dataset.gst || '0') || 0;
-      const lineTax = qty * price;
+      const lineTax = qtyPkts * price;
+      totalPkts += qtyPkts;
       taxable += lineTax;
       gst += lineTax * gstRate / 100;
     });
+    document.getElementById('estPackets').textContent = `${totalPkts.toFixed(0)} pkts`;
     document.getElementById('estTaxable').textContent = `₹${taxable.toFixed(2)}`;
     document.getElementById('estGst').textContent = `₹${gst.toFixed(2)}`;
     document.getElementById('estTotal').textContent = `₹${(taxable + gst).toFixed(2)}`;
 
     const cOpt = custSelect.selectedOptions[0];
     if (cOpt && cOpt.dataset.state) {
-      const inter = cOpt.dataset.state.toLowerCase() !== factoryState.toLowerCase();
+      const inter = cOpt.dataset.interstate === '1';
       taxHint.textContent = inter
         ? `Place of Supply: ${cOpt.dataset.state} (Inter-State IGST applies)`
         : `Place of Supply: ${cOpt.dataset.state} (Intra-State CGST + SGST applies)`;
@@ -153,6 +205,7 @@
     const first = linesWrap.querySelector('.order-line');
     const clone = first.cloneNode(true);
     clone.querySelector('.qty-input').value = '10';
+    clone.querySelector('.unit-select').value = 'packet';
     linesWrap.appendChild(clone);
     recalcTotals();
   });
@@ -178,18 +231,21 @@
     document.querySelectorAll('.order-line').forEach(row => {
       const pid = row.querySelector('.prod-select').value;
       const qty = row.querySelector('.qty-input').value;
-      if (pid && parseFloat(qty) > 0) items.push({ product_id: parseInt(pid, 10), quantity: qty });
+      const unitVal = row.querySelector('.unit-select').value || 'packet';
+      if (pid && parseFloat(qty) > 0) items.push({ product_id: parseInt(pid, 10), quantity: qty, unit: unitVal });
     });
+    const custOpt = custSelect.selectedOptions[0];
     const q = loadQueue();
     q.push({
       client_offline_id: `off-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       customer_id: parseInt(custSelect.value, 10),
+      customer_name: custOpt ? custOpt.textContent.split('—')[0].trim() : '',
       order_date: new Date().toISOString().slice(0, 10),
       notes: document.getElementById('order_notes').value,
       items
     });
     saveQueue(q);
-    alert('No network: Order saved safely offline! It will sync automatically when connectivity returns.');
+    showNotice('Offline mode: Order saved locally. It will sync automatically when network returns.', 'warning');
     form.reset();
     recalcTotals();
   });
@@ -208,7 +264,11 @@
       if (data.synced?.length) {
         const syncedIds = new Set(data.synced.map(s => s.client_offline_id));
         saveQueue(q.filter(item => !syncedIds.has(item.client_offline_id)));
-        alert(`Synced ${data.synced.length} offline order(s) to Factory Admin!`);
+        const orderNos = data.synced.map(s => s.order_no).join(', ');
+        showNotice(`Synced ${data.synced.length} offline order(s) to Factory Admin: ${orderNos}`, 'success');
+      }
+      if (data.errors?.length) {
+        showNotice(`${data.errors.length} queued order(s) failed validation during sync.`, 'danger');
       }
     } catch (err) {
       console.warn('Offline sync failed:', err);
@@ -222,6 +282,9 @@
 
   recalcTotals();
   renderConnectivity();
+  if (!isOffline() && loadQueue().length > 0) {
+    syncQueue();
+  }
 })();
 </script>
 {% endblock %}

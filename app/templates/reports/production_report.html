@@ -2,6 +2,7 @@
 {% block title %}Production &amp; Variance Report{% endblock %}
 {% block page_heading %}Production, Consumption &amp; Yield Variance Report{% endblock %}
 {% block content %}
+{% include "reports/_period_filter.html" %}
 <div class="d-flex flex-wrap gap-2 mb-3">
   <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='csv') }}" class="btn btn-sm btn-outline-secondary">Export CSV</a>
   <a href="{{ url_for('reports.production_report', start_date=start_date, end_date=end_date, export='xlsx') }}" class="btn btn-sm btn-outline-success">Export Excel</a>

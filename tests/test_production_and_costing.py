@@ -89,3 +89,39 @@ def test_bom_clone_pack_size_via_ui(client, app):
         mrk500 = Product.query.filter_by(sku="MRK-500G").first()
         assert mrk500.active_bom is not None
         assert mrk500.active_bom.expected_yield_packets == Decimal("80.000")
+
+
+def test_all_seed_categories_have_boms_and_run_cancel(client, app):
+    with app.app_context():
+        for sku in ["MRK-200G", "MIX-200G", "CHP-200G", "SWT-250G"]:
+            prod = Product.query.filter_by(sku=sku).first()
+            assert prod is not None and prod.active_bom is not None
+
+        mrk = Product.query.filter_by(sku="MRK-200G").first()
+        flour = RawMaterial.query.filter_by(code="RM-FLOUR").first()
+        initial_flour = get_current_qty("raw_material", flour.id)
+        mrk_id, flour_id = mrk.id, flour.id
+
+    login_as(client, "supervisor")
+    client.post(
+        "/production/new",
+        data={"product_id": mrk_id, "batch_count": "1"},
+        follow_redirects=True,
+    )
+    with app.app_context():
+        from app.models import ProductionRun
+
+        run_id = ProductionRun.query.order_by(ProductionRun.id.desc()).first().id
+
+    resp = client.post(
+        f"/production/{run_id}",
+        data={"action": "cancel", "reason": "Machine maintenance"},
+        follow_redirects=True,
+    )
+    assert b"cancelled" in resp.data.lower()
+    with app.app_context():
+        from app.extensions import db
+        from app.models import ProductionRun
+
+        assert db.session.get(ProductionRun, run_id).status == "cancelled"
+        assert get_current_qty("raw_material", flour_id) == initial_flour

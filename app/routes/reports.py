@@ -4,7 +4,7 @@ from flask import Blueprint, Response, current_app, render_template, request
 from flask_login import login_required
 
 from app.decorators import roles_required
-from app.models import AuditLog, ProductionRun
+from app.models import AuditLog, ProductionRun, round_money
 from app.services.pdf_service import build_report_pdf
 from app.services.reports import (
     default_date_range,
@@ -237,7 +237,7 @@ def costing_report():
         rows = []
         for r in runs:
             margin = r.product.selling_price - r.cost_per_packet
-            rows.append([r.run_no, r.product.name, r.actual_good_qty, r.material_cost, r.overhead_cost, r.total_cost, round(r.cost_per_packet, 2), r.product.selling_price, round(margin, 2)])
+            rows.append([r.run_no, r.product.name, r.actual_good_qty, r.material_cost, r.overhead_cost, r.total_cost, round_money(r.cost_per_packet), r.product.selling_price, round_money(margin)])
         return _export_response(
             export_fmt, "cost_per_packet", "Cost Per Packet & Margin Analysis",
             "Valuation: Weighted Average Cost (WAC); Overheads: Direct Run Attribution", headers, rows
@@ -250,7 +250,10 @@ def costing_report():
 @roles_required("accountant", "owner", "admin")
 def receivables_report():
     as_of_str = request.args.get("as_of_date", "")
-    as_of = date.fromisoformat(as_of_str) if as_of_str else date.today()
+    try:
+        as_of = date.fromisoformat(as_of_str) if as_of_str else date.today()
+    except ValueError:
+        as_of = date.today()
     data = get_receivables_ageing(as_of)
     export_fmt = request.args.get("export", "")
     if export_fmt in ("csv", "xlsx", "pdf"):

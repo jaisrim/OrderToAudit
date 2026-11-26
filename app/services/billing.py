@@ -19,6 +19,28 @@ from app.services.sequences import get_financial_year, next_doc_number
 from app.services.stock import InsufficientStockError, get_current_qty, record_movement
 
 
+def is_customer_inter_state(customer) -> bool:
+    """Determine whether supply to a customer is Inter-State (IGST) vs Intra-State (CGST+SGST)."""
+    factory_state = "Tamil Nadu"
+    factory_code = "33"
+    try:
+        factory_state = current_app.config.get("FACTORY_STATE", "Tamil Nadu")
+        factory_code = current_app.config.get("FACTORY_STATE_CODE", "33")
+    except RuntimeError:
+        pass
+
+    cust_state = (customer.state or "").strip().lower()
+    f_state = factory_state.strip().lower()
+    cust_code = (customer.state_code or "").strip()
+    f_code = str(factory_code).strip()
+
+    if cust_state == f_state:
+        return False
+    if cust_code and f_code and cust_code == f_code and cust_state in ("", "tn", f_state):
+        return False
+    return True
+
+
 def generate_gst_invoice(
     order_id: int,
     admin_user,
@@ -37,19 +59,8 @@ def generate_gst_invoice(
     inv_date = invoice_date or date.today()
     fy = get_financial_year(inv_date)
 
-    factory_state = "Tamil Nadu"
-    factory_code = "33"
-    try:
-        factory_state = current_app.config.get("FACTORY_STATE", "Tamil Nadu")
-        factory_code = current_app.config.get("FACTORY_STATE_CODE", "33")
-    except RuntimeError:
-        pass
-
     customer = order.customer
-    is_inter_state = (
-        customer.state.strip().lower() != factory_state.strip().lower()
-        and customer.state_code != factory_code
-    )
+    is_inter_state = is_customer_inter_state(customer)
 
     invoice = Invoice(
         invoice_no=next_doc_number(Invoice, "invoice_no", "INV", inv_date),
